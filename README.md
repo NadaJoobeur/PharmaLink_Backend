@@ -1,22 +1,37 @@
 # PharmaLink — Backend
 
-PharmaLink est une app web et mobile conçue pour faciliter l'accès aux médicaments dans les pharmacies. Face aux difficultés rencontrées par de nombreux patients pour trouver leurs traitements, PharmaLink met en relation les patients avec les pharmacies proches qui ont les médicaments disponibles, en temps réel.
+PharmaLink est une **application web** conçue pour faciliter l'accès aux médicaments en pharmacie. Face aux difficultés rencontrées par de nombreux patients pour trouver leurs traitements, PharmaLink met en relation les patients avec les pharmacies proches disposant des médicaments disponibles, en temps réel.
 
-Ce Repo contient le backend de la plateforme, développé avec Spring Boot. Il expose l'API REST consommée par l'application Angular et l'application Flutter, gère l'ensemble de la logique métier, et coordonne les échanges avec le microservice OCR pour le traitement des ordonnances.
+Ce dépôt contient le **backend de la plateforme**, développé avec Spring Boot. Il expose l'API REST consommée par l'application Angular, gère l'ensemble de la logique métier, et coordonne les échanges avec le microservice OCR pour le traitement des ordonnances.
+
+> L'interface patient est conçue en **responsive mobile-first**. Les interfaces pharmacien, assistant et admin sont des applications web classiques.
+
+---
+
+## Table of Contents
+
+- [Stack technique](#stack-technique)
+- [Structure du projet](#structure-du-projet)
+- [Modules](#modules)
+- [Installation](#installation)
+- [Sécurité](#sécurité)
+- [Repos associés](#repos-associés)
 
 ---
 
 ## Stack technique
 
-- **Framework** : Spring Boot 3.x
-- **Langage** : Java 17
-- **Sécurité** : Spring Security + JWT
-- **Base de données** : MySQL 8
-- **ORM** : Spring Data JPA / Hibernate
-- **Build** : Maven
-- **Documentation API** : Springdoc OpenAPI (Swagger UI)
-- **Tâches planifiées** : Spring Scheduler (expiration automatique des réservations)
-- **Notifications** : Firebase Admin SDK (FCM)
+| Technologie | Rôle |
+|-------------|------|
+| Spring Boot 3.x | Framework principal |
+| Java 17 | Langage |
+| Spring Security + JWT | Sécurité et authentification |
+| MySQL 8 | Base de données |
+| Spring Data JPA / Hibernate | ORM |
+| Maven | Build |
+| Springdoc OpenAPI (Swagger UI) | Documentation API |
+| Spring Scheduler | Expiration automatique des réservations |
+| Firebase Admin SDK (FCM) | Notifications |
 
 ---
 
@@ -50,6 +65,8 @@ Gère les accès pour quatre types d'acteurs : Patient, Pharmacien, Assistant et
 - L'inscription d'un pharmacien passe par une validation admin avant activation du compte
 - Gestion des profils : patient et pharmacie
 
+---
+
 ### Recherche de médicaments
 
 La recherche est accessible aux patients et au personnel de pharmacie, avec un comportement légèrement différent selon le rôle.
@@ -60,6 +77,8 @@ La recherche est accessible aux patients et au personnel de pharmacie, avec un c
 - Validation des saisies
 - Suggestions d'équivalents génériques retournées uniquement pour les patients
 
+---
+
 ### Gestion de la pharmacie et du stock
 
 Expose les endpoints utilisés par l'application web.
@@ -67,6 +86,8 @@ Expose les endpoints utilisés par l'application web.
 - CRUD du profil pharmacie : nom, adresse, coordonnées GPS, horaires
 - Gestion du stock par pharmacie : ajout, mise à jour des quantités, suppression
 - La disponibilité du stock est ce qui est exposé aux patients lors des recherches
+
+---
 
 ### Géolocalisation et recherche
 
@@ -76,14 +97,16 @@ Quand un patient cherche un médicament, la requête est croisée avec ses coord
 - Rayon de recherche configurable (défini par l'admin)
 - Nombre maximum de résultats configurable
 
+---
+
 ### Gestion des réservations
 
 Gère le cycle de vie complet d'une réservation, de la création jusqu'à la clôture.
 
-**Statuts de réservation**
+**Statuts de réservation :**
 
 | Statut | Description |
-|---|---|
+|--------|-------------|
 | `EN_ATTENTE` | Créée par le patient, en attente de réponse de la pharmacie |
 | `CONFIRMEE` | Acceptée par la pharmacie |
 | `RECUPEREE` | Médicament récupéré par le patient |
@@ -92,6 +115,8 @@ Gère le cycle de vie complet d'une réservation, de la création jusqu'à la cl
 | `EXPIREE` | Délai de récupération dépassé sans passage du patient |
 
 Une tâche planifiée fait passer automatiquement les réservations confirmées au statut `EXPIREE` lorsque la deadline est atteinte.
+
+---
 
 ### Notifications
 
@@ -103,15 +128,19 @@ Les notifications FCM sont envoyées aux moments clés du cycle de réservation.
 
 Le backend résout le token FCM du destinataire avant chaque envoi.
 
+---
+
 ### Intégration OCR
 
-Le backend sert d'intermédiaire entre l'application mobile et le microservice Python. Quand un patient soumet une image d'ordonnance :
+Le backend sert d'intermédiaire entre l'interface patient (web responsive) et le microservice Python. Quand un patient soumet une image d'ordonnance :
 
-1. L'image est reçue depuis l'application mobile
+1. L'image est reçue depuis l'interface patient
 2. Elle est transmise au microservice OCR
 3. La liste de médicaments extraite est reçue en retour
 4. Chaque nom est validé contre la base de médicaments
 5. La liste validée est renvoyée au client, prête pour la recherche et la réservation
+
+---
 
 ### Administration
 
@@ -200,6 +229,7 @@ mvn test
 
 ## Repos associés
 
-- **[Medfinder-frontend](https://github.com/ChadhaCap/MedFinder_Frontend)** — Application web Angular et application mobile Flutter
-- **[Medfinder-ai](https://github.com/ChadhaCap/MedFinder_AI)** — Microservice de lecture d'ordonnances (Python, OpenCV, PaddleOCR)
-
+| Repo | Description |
+|------|-------------|
+| [Medfinder-frontend](https://github.com/ChadhaCap/MedFinder_Frontend) | Application web Angular — interface patient responsive (mobile-first), interfaces pharmacien/assistant/admin en web classique |
+| [Medfinder-ai](https://github.com/ChadhaCap/MedFinder_AI) | Microservice de lecture d'ordonnances (Python, OpenCV, PaddleOCR) |
