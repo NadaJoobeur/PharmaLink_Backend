@@ -11,4 +11,5 @@ public interface AuthService {
 
     // Crée un nouvel utilisateur et retourne un JWT token
     AuthResponse register(RegisterRequest request);
+
 }

@@ -1,6 +1,9 @@
 package pharmalink.app.config;
 
 import lombok.RequiredArgsConstructor;
+
+import java.util.List;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -16,6 +19,10 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 import pharmalink.app.modules.auth.service.UserDetailsServiceImpl;
 
 @Configuration
@@ -33,6 +40,8 @@ public class SecurityConfig {
             throws Exception {
 
         http
+            // CORS (Cross-Origin Resource Sharing) pour autoriser Angular à communiquer avec notre API
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             // Désactiver CSRF (on utilise JWT, pas de sessions)
             .csrf(AbstractHttpConfigurer::disable)
 
@@ -46,7 +55,8 @@ public class SecurityConfig {
 
                 // Routes publiques (login / register)
                 .requestMatchers("/api/auth/**").permitAll()
-
+                .requestMatchers("/api/admin/login", "/api/admin/verify-totp").permitAll()
+                .requestMatchers("/api/admin/qr-code").permitAll()   // ← ajouter
                 // Routes par rôle
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/pharmacien/**").hasRole("PHARMACIEN")
@@ -87,5 +97,18 @@ public class SecurityConfig {
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
+    }
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+
+        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
     }
 }

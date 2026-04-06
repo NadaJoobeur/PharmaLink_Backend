@@ -50,10 +50,15 @@ public class JwtFilter extends OncePerRequestFilter {
             // 5. Si utilisateur pas encore authentifié dans ce contexte
             if (email != null &&
                 SecurityContextHolder.getContext().getAuthentication() == null) {
-
+                // Après extraction du token, avant d'injecter dans le contexte
                 // 6. Valider le token
                 if (jwtUtil.isTokenValid(token, email)) {
-
+                     // Bloquer les tempTokens sur les routes autres que verify-totp
+                    if (jwtUtil.isTempToken(token) &&
+                        !request.getRequestURI().equals("/api/admin/verify-totp")) {
+                        filterChain.doFilter(request, response);
+                        return;
+                    }
                     // 7. Construire l'authentification Spring Security
                     UsernamePasswordAuthenticationToken authentication =
                         new UsernamePasswordAuthenticationToken(

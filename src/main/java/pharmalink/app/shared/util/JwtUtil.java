@@ -19,6 +19,9 @@ public class JwtUtil {
     @Value("${jwt.expiration}")
     private long expiration;
 
+    @Value("${jwt.temp-expiration}")
+    private long tempExpiration;
+    
     // ── Clé secrète ───────────────────────────────────────────
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
@@ -34,7 +37,24 @@ public class JwtUtil {
                 .signWith(getSigningKey())
                 .compact();
     }
+    // ── Générer un token TEMPORAIRE (après étape 1 login) ────
+    // Dure JWT_TEMP_EXPIRATION (5 min) · claim step=PENDING_TOTP
+    public String generateTempToken(String email) {
+        return Jwts.builder()
+                .subject(email)
+                .claim("step", "PENDING_TOTP")   // ← marqueur étape 1
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + tempExpiration))
+                .signWith(getSigningKey())
+                .compact();
+    }
 
+    // ── Vérifier si c'est un token temporaire ────────────────
+    public boolean isTempToken(String token) {
+        return "PENDING_TOTP".equals(
+            extractClaims(token).get("step", String.class)
+        );
+    }
     // ── Extraire l'email (subject) ────────────────────────────
     public String extractEmail(String token) {
         return extractClaims(token).getSubject();

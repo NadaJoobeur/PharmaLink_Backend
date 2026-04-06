@@ -22,7 +22,12 @@ public class DotenvConfig implements
                 "DB_USER", dotenv.get("DB_USER", ""),
                 "DB_PASS", dotenv.get("DB_PASS", ""),
                 "JWT_SECRET",    dotenv.get("JWT_SECRET",     ""),
-                "JWT_EXPIRATION",dotenv.get("JWT_EXPIRATION", "")
+                "JWT_EXPIRATION",dotenv.get("JWT_EXPIRATION", ""),
+                "JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION",  ""),
+                "ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL",          ""),
+                "ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD",       ""),
+                "ADMIN_NOM", dotenv.get("ADMIN_NOM",            ""),
+                "ADMIN_PRENOM", dotenv.get("ADMIN_PRENOM",         "")
         );
 
         context.getEnvironment()
