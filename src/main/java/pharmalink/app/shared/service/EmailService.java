@@ -17,6 +17,7 @@ public class EmailService {
     @Value("${spring.mail.username}")
     private String fromEmail;
 
+    // Cette méthode envoie l'email d'activation après validation de la pharmacie.
     public void sendPharmacyActivationEmail(
             String toEmail,
             String ownerFullName,
@@ -40,6 +41,31 @@ public class EmailService {
         }
     }
 
+    // Cette méthode envoie l'email de refus avec le motif renseigné par l'admin.
+    public void sendPharmacyRejectionEmail(
+            String toEmail,
+            String ownerFullName,
+            String pharmacyName,
+            String rejectionReason
+    ) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+
+            helper.setFrom(fromEmail);
+            helper.setTo(toEmail);
+            helper.setSubject("Refus de votre demande d'inscription pharmacie");
+
+            helper.setText(buildRejectionEmail(ownerFullName, pharmacyName, rejectionReason), true);
+
+            mailSender.send(message);
+
+        } catch (MessagingException e) {
+            throw new RuntimeException("Erreur lors de l'envoi de l'email de refus", e);
+        }
+    }
+
+    // Cette méthode construit le contenu HTML de l'email d'activation.
     private String buildActivationEmail(String ownerFullName, String pharmacyName, String activationLink) {
         return """
                 <html>
@@ -57,5 +83,23 @@ public class EmailService {
                   </body>
                 </html>
                 """.formatted(ownerFullName, pharmacyName, activationLink);
+    }
+
+    // Cette méthode construit le contenu HTML de l'email de refus.
+    private String buildRejectionEmail(String ownerFullName, String pharmacyName, String rejectionReason) {
+        return """
+                <html>
+                  <body style="font-family: Arial, sans-serif; color: #1f2937;">
+                    <h2>Refus de votre demande</h2>
+                    <p>Bonjour %s,</p>
+                    <p>Votre demande d'inscription pour la pharmacie <strong>%s</strong> n'a pas pu être validée.</p>
+                    <p><strong>Motif du refus :</strong></p>
+                    <p style="padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;">
+                      %s
+                    </p>
+                    <p>Vous pouvez corriger votre dossier puis soumettre une nouvelle demande si nécessaire.</p>
+                  </body>
+                </html>
+                """.formatted(ownerFullName, pharmacyName, rejectionReason);
     }
 }

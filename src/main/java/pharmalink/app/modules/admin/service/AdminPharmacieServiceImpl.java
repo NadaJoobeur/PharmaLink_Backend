@@ -40,6 +40,7 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
     @Value("${app.frontend.activation-url}")
     private String frontendActivationUrl;
 
+    // Cette méthode retourne toutes les demandes pharmacie triées par date décroissante.
     @Override
     public List<PharmacieResponse> getAllPharmacies() {
         return pharmacieRepository.findAll()
@@ -49,6 +50,7 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                 .toList();
     }
 
+    // Cette méthode retourne le détail d'une pharmacie existante.
     @Override
     public PharmacieResponse getPharmacyById(Long id) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -59,6 +61,7 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(pharmacie);
     }
 
+    // Cette méthode retourne un document justificatif stocké pour une pharmacie.
     @Override
     public PharmacieDocumentContent getPharmacyDocument(Long id, String type) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -80,6 +83,7 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return new PharmacieDocumentContent(resource, mediaType, documentPath.getFileName().toString());
     }
 
+    // Cette méthode valide une pharmacie en attente et envoie le lien d'activation.
     @Override
     @Transactional
     public PharmacieResponse validatePharmacy(Long id) {
@@ -115,11 +119,42 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
+    // Cette méthode refuse une pharmacie en attente, enregistre le motif et envoie l'email de refus.
+    @Override
+    @Transactional
+    public PharmacieResponse rejectPharmacy(Long id, String motif) {
+        Pharmacie pharmacie = pharmacieRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Pharmacie introuvable avec l'id : " + id)
+                );
+
+        if (pharmacie.getStatut() != StatutPharmacie.EN_ATTENTE) {
+            throw new RuntimeException("Seules les demandes en attente peuvent être refusées");
+        }
+
+        pharmacie.setStatut(StatutPharmacie.REFUSEE);
+        pharmacie.setEstValide(false);
+        pharmacie.setMotifRefus(motif);
+
+        emailService.sendPharmacyRejectionEmail(
+                pharmacie.getOwnerEmail(),
+                pharmacie.getOwnerPrenom() + " " + pharmacie.getOwnerNom(),
+                pharmacie.getNom(),
+                motif
+        );
+
+        Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
+
+        return pharmacieMapper.toResponse(savedPharmacie);
+    }
+
+    // Cette méthode construit le lien frontend contenant le token d'activation signé.
     private String buildActivationLink(String token) {
         return frontendActivationUrl + "?token=" +
                 URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 
+    // Cette méthode choisit le bon chemin de document selon le type demandé.
     private String resolveDocumentPath(Pharmacie pharmacie, String type) {
         return switch (type.toLowerCase()) {
             case "cnopt" -> pharmacie.getCheminCnopt();
@@ -128,6 +163,7 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         };
     }
 
+    // Cette méthode détecte le type MIME du document à servir.
     private MediaType detectMediaType(Path documentPath) {
         try {
             String contentType = Files.probeContentType(documentPath);

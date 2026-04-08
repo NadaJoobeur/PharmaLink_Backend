@@ -13,4 +13,7 @@ public interface AdminPharmacieService {
     PharmacieDocumentContent getPharmacyDocument(Long id, String type);
 
     PharmacieResponse validatePharmacy(Long id);
+
+    // Cette méthode refuse une pharmacie et enregistre le motif de refus.
+    PharmacieResponse rejectPharmacy(Long id, String motif);
 }
