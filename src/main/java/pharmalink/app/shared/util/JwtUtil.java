@@ -22,6 +22,9 @@ public class JwtUtil {
     @Value("${jwt.temp-expiration}")
     private long tempExpiration;
     
+    @Value("${jwt.activation-expiration}")
+    private long activationExpiration;
+
     // ── Clé secrète ───────────────────────────────────────────
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
@@ -83,5 +86,29 @@ public class JwtUtil {
                 .parseSignedClaims(token)
                 .getPayload();
     }
+    // ── Générer un token d'activation pour pharmacie ──────────────
+    public String generatePharmacyActivationToken(Long pharmacieId, String email) {
+        return Jwts.builder()
+                .subject(email)
+                .claim("purpose", "PHARMACIEN_ACTIVATION")
+                .claim("pharmacieId", pharmacieId)
+                .issuedAt(new Date())
+                .expiration(new Date(System.currentTimeMillis() + activationExpiration))
+                .signWith(getSigningKey())
+                .compact();
+    }
+
+    // ── Vérifier si c'est un token d'activation pharmacie ──────────────
+    public boolean isPharmacyActivationToken(String token) {
+        return "PHARMACIEN_ACTIVATION".equals(
+                extractClaims(token).get("purpose", String.class)
+        );
+    }
+    // ── Extraire l'ID de la pharmacie depuis le token d'activation ──────────────
+    public Long extractPharmacieId(String token) {
+        Number value = extractClaims(token).get("pharmacieId", Number.class);
+        return value.longValue();
+    }
+
 }
 

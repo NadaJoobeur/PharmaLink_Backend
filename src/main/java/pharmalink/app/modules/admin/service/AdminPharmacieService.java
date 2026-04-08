@@ -11,4 +11,6 @@ public interface AdminPharmacieService {
     PharmacieResponse getPharmacyById(Long id);
 
     PharmacieDocumentContent getPharmacyDocument(Long id, String type);
+
+    PharmacieResponse validatePharmacy(Long id);
 }

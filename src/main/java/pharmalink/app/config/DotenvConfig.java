@@ -17,18 +17,25 @@ public class DotenvConfig implements
                 .load();
                 System.out.println("DotenvConfig exécuté");
 
-        Map<String, Object> envVars = Map.of(
-                "DB_URL",  dotenv.get("DB_URL",  ""),
-                "DB_USER", dotenv.get("DB_USER", ""),
-                "DB_PASS", dotenv.get("DB_PASS", ""),
-                "JWT_SECRET",    dotenv.get("JWT_SECRET",     ""),
-                "JWT_EXPIRATION",dotenv.get("JWT_EXPIRATION", ""),
-                "JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION",  ""),
-                "ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL",          ""),
-                "ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD",       ""),
-                "ADMIN_NOM", dotenv.get("ADMIN_NOM",            ""),
-                "ADMIN_PRENOM", dotenv.get("ADMIN_PRENOM",         "")
+                Map<String, Object> envVars = Map.ofEntries(
+                Map.entry("DB_URL", dotenv.get("DB_URL", "")),
+                Map.entry("DB_USER", dotenv.get("DB_USER", "")),
+                Map.entry("DB_PASS", dotenv.get("DB_PASS", "")),
+                Map.entry("JWT_SECRET", dotenv.get("JWT_SECRET", "")),
+                Map.entry("JWT_EXPIRATION", dotenv.get("JWT_EXPIRATION", "")),
+                Map.entry("JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION", "")),
+                Map.entry("ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL", "")),
+                Map.entry("ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD", "")),
+                Map.entry("ADMIN_NOM", dotenv.get("ADMIN_NOM", "")),
+                Map.entry("ADMIN_PRENOM", dotenv.get("ADMIN_PRENOM", "")),
+                Map.entry("JWT_ACTIVATION_EXPIRATION", dotenv.get("JWT_ACTIVATION_EXPIRATION", "")),
+                Map.entry("MAIL_HOST", dotenv.get("MAIL_HOST", "")),
+                Map.entry("MAIL_PORT", dotenv.get("MAIL_PORT", "")),
+                Map.entry("MAIL_USERNAME", dotenv.get("MAIL_USERNAME", "")),
+                Map.entry("MAIL_PASSWORD", dotenv.get("MAIL_PASSWORD", "")),
+                Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", ""))
         );
+
 
         context.getEnvironment()
                .getPropertySources()

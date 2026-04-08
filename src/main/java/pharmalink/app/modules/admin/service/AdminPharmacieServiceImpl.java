@@ -10,9 +10,14 @@ import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.modules.pharmacie.dto.PharmacieResponse;
 import pharmalink.app.modules.pharmacie.mapper.PharmacieMapper;
 import pharmalink.app.modules.pharmacie.model.Pharmacie;
+import pharmalink.app.modules.pharmacie.model.StatutPharmacie;
 import pharmalink.app.modules.pharmacie.repo.PharmacieRepository;
 import pharmalink.app.shared.exception.ResourceNotFoundException;
+import pharmalink.app.shared.service.EmailService;
+import pharmalink.app.shared.util.JwtUtil;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -26,9 +31,14 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
 
     private final PharmacieRepository pharmacieRepository;
     private final PharmacieMapper pharmacieMapper;
+    private final JwtUtil jwtUtil;
+    private final EmailService emailService;
 
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
+
+    @Value("${app.frontend.activation-url}")
+    private String frontendActivationUrl;
 
     @Override
     public List<PharmacieResponse> getAllPharmacies() {
@@ -68,6 +78,46 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         Resource resource = new PathResource(documentPath);
 
         return new PharmacieDocumentContent(resource, mediaType, documentPath.getFileName().toString());
+    }
+
+    @Override
+    @Transactional
+    public PharmacieResponse validatePharmacy(Long id) {
+        Pharmacie pharmacie = pharmacieRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Pharmacie introuvable avec l'id : " + id)
+                );
+
+        if (pharmacie.getStatut() != StatutPharmacie.EN_ATTENTE) {
+            throw new RuntimeException("Seules les demandes en attente peuvent être validées");
+        }
+
+        pharmacie.setStatut(StatutPharmacie.VALIDEE);
+        pharmacie.setEstValide(true);
+        pharmacie.setMotifRefus(null);
+
+        String activationToken = jwtUtil.generatePharmacyActivationToken(
+                pharmacie.getId(),
+                pharmacie.getOwnerEmail()
+        );
+
+        String activationLink = buildActivationLink(activationToken);
+
+        emailService.sendPharmacyActivationEmail(
+                pharmacie.getOwnerEmail(),
+                pharmacie.getOwnerPrenom() + " " + pharmacie.getOwnerNom(),
+                pharmacie.getNom(),
+                activationLink
+        );
+
+        Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
+
+        return pharmacieMapper.toResponse(savedPharmacie);
+    }
+
+    private String buildActivationLink(String token) {
+        return frontendActivationUrl + "?token=" +
+                URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 
     private String resolveDocumentPath(Pharmacie pharmacie, String type) {

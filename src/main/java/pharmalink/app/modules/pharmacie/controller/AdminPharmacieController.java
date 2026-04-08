@@ -3,7 +3,6 @@ package pharmalink.app.modules.pharmacie.controller;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -45,5 +44,10 @@ public class AdminPharmacieController {
                         "inline; filename=\"" + documentContent.fileName() + "\""
                 )
                 .body(documentContent.resource());
+    }
+
+    @PutMapping("/{id}/valider")
+    public ResponseEntity<PharmacieResponse> validatePharmacy(@PathVariable Long id) {
+        return ResponseEntity.ok(adminPharmacieService.validatePharmacy(id));
     }
 }
