@@ -1,6 +1,7 @@
 package pharmalink.app.modules.auth.service;
 
 import pharmalink.app.modules.auth.model.Utilisateur;
+import pharmalink.app.modules.auth.model.StatutUtilisateur;
 import pharmalink.app.modules.auth.repo.UtilisateurRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -27,11 +28,13 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                         "Utilisateur introuvable avec l'email : " + email
                 ));
 
-        return new User(
-                utilisateur.getEmail(),
-                utilisateur.getPassword(),
-                List.of(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name()))
-        );
+        boolean active = StatutUtilisateur.ACTIF.equals(utilisateur.getStatut());
+
+        return User.withUsername(utilisateur.getEmail())
+                .password(utilisateur.getPassword())
+                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name())))
+                .disabled(!active)
+                .build();
     }
 }
 

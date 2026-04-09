@@ -17,17 +17,29 @@ public class DotenvConfig implements
                 .load();
                 System.out.println("DotenvConfig exécuté");
 
-        Map<String, Object> envVars = Map.of(
-                "DB_URL",  dotenv.get("DB_URL",  ""),
-                "DB_USER", dotenv.get("DB_USER", ""),
-                "DB_PASS", dotenv.get("DB_PASS", ""),
-                "JWT_SECRET",    dotenv.get("JWT_SECRET",     ""),
-                "JWT_EXPIRATION",dotenv.get("JWT_EXPIRATION", ""),
-                "JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION",  ""),
-                "ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL",          ""),
-                "ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD",       ""),
-                "ADMIN_NOM", dotenv.get("ADMIN_NOM",            ""),
-                "ADMIN_PRENOM", dotenv.get("ADMIN_PRENOM",         "")
+        Map<String, Object> envVars = Map.ofEntries(
+                Map.entry("DB_URL", dotenv.get("DB_URL", "")),
+                Map.entry("DB_USER", dotenv.get("DB_USER", "")),
+                Map.entry("DB_PASS", dotenv.get("DB_PASS", "")),
+                Map.entry("JWT_SECRET", dotenv.get("JWT_SECRET", "")),
+                Map.entry("JWT_EXPIRATION", dotenv.get("JWT_EXPIRATION", "")),
+                Map.entry("JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION", "")),
+                Map.entry("JWT_REMEMBER_EXPIRATION", dotenv.get("JWT_REMEMBER_EXPIRATION", "2592000000")),
+                Map.entry("ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL", "")),
+                Map.entry("ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD", "")),
+                Map.entry("ADMIN_NOM", dotenv.get("ADMIN_NOM", "")),
+                Map.entry("ADMIN_PRENOM", dotenv.get("ADMIN_PRENOM", "")),
+                Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get("APP_FRONTEND_VERIFY_URL", "http://localhost:8080/api/auth/verify-email")),
+                Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get("APP_FRONTEND_RESET_PASSWORD_URL", "http://localhost:4200/auth/reset-password")),
+                Map.entry("APP_MAIL_FROM", dotenv.get("APP_MAIL_FROM", "no-reply@pharmalink.local")),
+                Map.entry("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", dotenv.get("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", "1440")),
+                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get("APP_PASSWORD_RESET_EXPIRATION_MINUTES", "30")),
+                Map.entry("MAIL_HOST", dotenv.get("MAIL_HOST", "localhost")),
+                Map.entry("MAIL_PORT", dotenv.get("MAIL_PORT", "1025")),
+                Map.entry("MAIL_USERNAME", dotenv.get("MAIL_USERNAME", "")),
+                Map.entry("MAIL_PASSWORD", dotenv.get("MAIL_PASSWORD", "")),
+                Map.entry("MAIL_SMTP_AUTH", dotenv.get("MAIL_SMTP_AUTH", "false")),
+                Map.entry("MAIL_SMTP_STARTTLS", dotenv.get("MAIL_SMTP_STARTTLS", "false"))
         );
 
         context.getEnvironment()

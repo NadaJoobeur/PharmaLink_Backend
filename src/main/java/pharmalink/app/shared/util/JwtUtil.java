@@ -21,6 +21,9 @@ public class JwtUtil {
 
     @Value("${jwt.temp-expiration}")
     private long tempExpiration;
+
+    @Value("${jwt.remember-expiration}")
+    private long rememberExpiration;
     
     // ── Clé secrète ───────────────────────────────────────────
     private SecretKey getSigningKey() {
@@ -29,11 +32,17 @@ public class JwtUtil {
 
     // ── Générer un token ──────────────────────────────────────
     public String generateToken(String email, String role) {
+        return generateToken(email, role, false);
+    }
+
+    public String generateToken(String email, String role, boolean rememberMe) {
+        long tokenExpiration = rememberMe ? rememberExpiration : expiration;
+
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .expiration(new Date(System.currentTimeMillis() + tokenExpiration))
                 .signWith(getSigningKey())
                 .compact();
     }
