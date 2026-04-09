@@ -13,6 +13,10 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import pharmalink.app.modules.admin.model.Admin;
+import pharmalink.app.modules.admin.repo.AdminRepository;
+import pharmalink.app.modules.auth.model.Role;
+import pharmalink.app.shared.util.TotpUtil;
 
 @Service
 @RequiredArgsConstructor
@@ -23,11 +27,13 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtUtil jwtUtil;
     private final AuthMapper authMapper;
+    private final AdminRepository adminRepository;
+    private final TotpUtil totpUtil;
 
-    @Override
+        @Override
     public AuthResponse login(LoginRequest request) {
 
-        // 1. Spring Security vérifie email + password
+        // Cette méthode authentifie les credentials puis choisit le flow selon le rôle de l'utilisateur.
         Authentication authentication = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(
                         request.getEmail(),
@@ -35,20 +41,48 @@ public class AuthServiceImpl implements AuthService {
                 )
         );
 
-        // 2. Charger l'utilisateur depuis la base
         Utilisateur utilisateur = utilisateurRepository
                 .findByEmail(request.getEmail())
-                .orElseThrow();
+                .orElseThrow(() -> new RuntimeException("Utilisateur introuvable"));
 
-        // 3. Générer le JWT
+        if (utilisateur.getRole() == Role.ADMIN) {
+            return buildAdminStepOneResponse(utilisateur.getEmail());
+        }
+
         String token = jwtUtil.generateToken(
                 utilisateur.getEmail(),
                 utilisateur.getRole().name()
         );
 
-        // 4. Mapper vers DTO via AuthMapper 
         return authMapper.toAuthResponse(utilisateur, token);
     }
+
+    
+    // Cette méthode prépare la première étape du login admin avec tempToken et éventuel setup TOTP.
+    private AuthResponse buildAdminStepOneResponse(String email) {
+        Admin admin = adminRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("Admin introuvable"));
+
+        boolean firstLogin = (admin.getTotpSecret() == null || admin.getTotpSecret().isBlank());
+
+        if (firstLogin) {
+            String secret = totpUtil.generateSecret();
+            admin.setTotpSecret(secret);
+            adminRepository.save(admin);
+        }
+
+        String tempToken = jwtUtil.generateTempToken(admin.getEmail());
+
+        return AuthResponse.builder()
+                .tempToken(tempToken)
+                .firstLogin(firstLogin)
+                .email(admin.getEmail())
+                .nom(admin.getNom())
+                .prenom(admin.getPrenom())
+                .role(admin.getRole().name())
+                .build();
+    }
+
 
     @Override
     public AuthResponse register(RegisterRequest request) {

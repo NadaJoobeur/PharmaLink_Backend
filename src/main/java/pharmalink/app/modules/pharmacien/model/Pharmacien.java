@@ -36,7 +36,7 @@ public class Pharmacien extends Utilisateur {
         this.setTelephone(telephone);
         this.setRole(Role.PHARMACIEN);
         this.setStatut(StatutUtilisateur.ACTIF);
-        this.setCreatedByAdmin(true);
+        this.setCreatedByAdmin(false);
         this.pharmacie = pharmacie;
     }
 }
