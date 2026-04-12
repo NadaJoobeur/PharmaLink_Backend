@@ -33,7 +33,8 @@ public class DotenvConfig implements
                 Map.entry("MAIL_PORT", dotenv.get("MAIL_PORT", "")),
                 Map.entry("MAIL_USERNAME", dotenv.get("MAIL_USERNAME", "")),
                 Map.entry("MAIL_PASSWORD", dotenv.get("MAIL_PASSWORD", "")),
-                Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", ""))
+                Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", "")),
+                Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", ""))
         );
 
 

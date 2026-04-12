@@ -20,6 +20,8 @@ import java.nio.file.Paths;
 import java.util.Comparator;
 import java.util.stream.Stream;
 
+// Ce fichier gère la soumission initiale d'une demande pharmacie.
+// Il crée la pharmacie en attente et stocke les pièces justificatives.
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -31,29 +33,24 @@ public class PharmacieServiceImpl implements PharmacieService {
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
 
+    // Cette méthode enregistre une nouvelle demande pharmacie.
+    // Elle crée d'abord la pharmacie puis sauvegarde les fichiers dans le dossier dédié.
     @Override
     public PharmacieResponse register(PharmacieRegisterRequest request) {
-
-        // 1. Vérifier si une demande existe déjà pour cet email
         if (pharmacieRepository.existsByOwnerEmail(request.getOwnerEmail())) {
             throw new RuntimeException(
                     "Une demande existe déjà pour cet email : " + request.getOwnerEmail()
             );
         }
 
-        // 2. Créer l'entité sans chemins de fichiers
         Pharmacie pharmacie = buildPharmacie(request);
-
-        // 3. Premier save pour obtenir l'id
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
 
         Path pharmacieDirectory = null;
 
         try {
-            // 4. Créer le dossier storage/pharmacies/{id}
             pharmacieDirectory = createPharmacieDirectory(savedPharmacie.getId());
 
-            // 5. Sauvegarder les fichiers dans ce dossier
             String cheminCnopt = saveFile(
                     request.getCnopt(),
                     pharmacieDirectory,
@@ -68,14 +65,10 @@ public class PharmacieServiceImpl implements PharmacieService {
                     "autorisation"
             );
 
-            // 6. Mettre à jour les chemins
             savedPharmacie.setCheminCnopt(cheminCnopt);
             savedPharmacie.setCheminAutorisation(cheminAutorisation);
 
-            // 7. Deuxième save
             Pharmacie updatedPharmacie = pharmacieRepository.save(savedPharmacie);
-
-            // 8. Mapper vers DTO
             return pharmacieMapper.toResponse(updatedPharmacie);
 
         } catch (Exception e) {
@@ -84,41 +77,39 @@ public class PharmacieServiceImpl implements PharmacieService {
         }
     }
 
+    // Cette méthode prépare l'entité pharmacie avant son premier enregistrement.
+    // Elle initialise le workflow à EN_ATTENTE sans date d'envoi d'invitation.
     private Pharmacie buildPharmacie(PharmacieRegisterRequest request) {
         Pharmacie pharmacie = new Pharmacie();
 
-        // ── Informations pharmacie ────────────────────────────
         pharmacie.setNom(request.getNom());
         pharmacie.setTelephone(request.getTelephone());
         pharmacie.setHoraires(request.getHoraires());
         pharmacie.setEstOuvert(false);
-        pharmacie.setEstValide(false);
 
-        // ── Adresse ───────────────────────────────────────────
         pharmacie.setNumeroBatiment(request.getNumeroBatiment());
         pharmacie.setRue(request.getRue());
         pharmacie.setVille(request.getVille());
         pharmacie.setCodePostal(request.getCodePostal());
         pharmacie.setPays(request.getPays());
 
-        // ── GPS ───────────────────────────────────────────────
         pharmacie.setLatitude(request.getLatitude());
         pharmacie.setLongitude(request.getLongitude());
 
-        // ── Informations propriétaire ─────────────────────────
         pharmacie.setOwnerNom(request.getOwnerNom());
         pharmacie.setOwnerPrenom(request.getOwnerPrenom());
         pharmacie.setOwnerEmail(request.getOwnerEmail());
         pharmacie.setOwnerTelephone(request.getOwnerTelephone());
 
-        // ── Workflow ──────────────────────────────────────────
         pharmacie.setStatut(StatutPharmacie.EN_ATTENTE);
-        pharmacie.setEstValide(false);
+        pharmacie.setDateEnvoiLienActivation(null);
         pharmacie.setMotifRefus(null);
 
         return pharmacie;
     }
 
+    // Cette méthode crée le dossier physique de la pharmacie.
+    // Elle garantit que les documents sont rangés par identifiant.
     private Path createPharmacieDirectory(Long pharmacieId) throws IOException {
         Path directoryPath = Paths.get(uploadDir, "pharmacies", pharmacieId.toString())
                 .toAbsolutePath()
@@ -128,6 +119,8 @@ public class PharmacieServiceImpl implements PharmacieService {
         return directoryPath;
     }
 
+    // Cette méthode sauvegarde un fichier dans le dossier de la pharmacie.
+    // Elle protège aussi contre les chemins invalides.
     private String saveFile(MultipartFile file, Path pharmacieDirectory, Long pharmacieId, String baseName) {
         if (file == null || file.isEmpty()) {
             throw new RuntimeException("Fichier obligatoire manquant : " + baseName);
@@ -154,6 +147,8 @@ public class PharmacieServiceImpl implements PharmacieService {
         }
     }
 
+    // Cette méthode fabrique un nom de fichier simple et stable.
+    // Elle conserve l'extension si elle existe.
     private String buildFileName(String baseName, String extension) {
         if (StringUtils.hasText(extension)) {
             return baseName + "." + extension.toLowerCase();
@@ -161,6 +156,8 @@ public class PharmacieServiceImpl implements PharmacieService {
         return baseName;
     }
 
+    // Cette méthode supprime silencieusement le dossier créé en cas d'échec.
+    // Elle évite de laisser des fichiers orphelins sur le disque.
     private void deleteDirectoryQuietly(Path directoryPath) {
         if (directoryPath == null || Files.notExists(directoryPath)) {
             return;

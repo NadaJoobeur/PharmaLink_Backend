@@ -4,8 +4,11 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
 import java.time.LocalDateTime;
 
+// Ce fichier représente l'entité pharmacie stockée en base.
+// Il contient les données métier de la demande, du workflow et de l'invitation d'activation.
 @Entity
 @Table(name = "pharmacies")
 @Getter
@@ -17,7 +20,6 @@ public class Pharmacie {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    // ── Informations pharmacie ────────────────────────────
     @Column(nullable = false)
     private String nom;
 
@@ -25,15 +27,11 @@ public class Pharmacie {
     private String telephone;
 
     @Column(nullable = false)
-    private String horaires;           // ex: "08:00-18:00"
+    private String horaires;
 
     @Column(nullable = false)
     private Boolean estOuvert = false;
 
-    @Column(nullable = false)
-    private Boolean estValide = false;
-
-    // ── Adresse ───────────────────────────────────────────
     @Column(nullable = false)
     private String numeroBatiment;
 
@@ -49,14 +47,12 @@ public class Pharmacie {
     @Column(nullable = false)
     private String pays;
 
-    // ── GPS ───────────────────────────────────────────────
     @Column(nullable = false)
     private Double latitude;
 
     @Column(nullable = false)
     private Double longitude;
 
-    // ── Informations propriétaire (données de demande) ───
     @Column(nullable = false)
     private String ownerNom;
 
@@ -69,17 +65,18 @@ public class Pharmacie {
     @Column(nullable = false)
     private String ownerTelephone;
 
-    // ── Documents (chemins fichiers) ──────────────────────
     @Column
     private String cheminCnopt;
 
     @Column
     private String cheminAutorisation;
 
-    // ── Workflow ──────────────────────────────────────────
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private StatutPharmacie statut = StatutPharmacie.EN_ATTENTE;
+
+    @Column
+    private LocalDateTime dateEnvoiLienActivation;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime dateCreation;
@@ -88,14 +85,18 @@ public class Pharmacie {
     private LocalDateTime dateMiseAJour;
 
     @Column
-    private String motifRefus;         // renseigné uniquement si REFUSEE
+    private String motifRefus;
 
+    // Cette méthode initialise les dates lors de la création.
+    // Elle garde un historique simple du cycle de vie de la pharmacie.
     @PrePersist
     private void prePersist() {
-        this.dateCreation  = LocalDateTime.now();
+        this.dateCreation = LocalDateTime.now();
         this.dateMiseAJour = LocalDateTime.now();
     }
 
+    // Cette méthode met à jour automatiquement la date de modification.
+    // Elle permet de savoir quand la pharmacie a été modifiée pour la dernière fois.
     @PreUpdate
     private void preUpdate() {
         this.dateMiseAJour = LocalDateTime.now();

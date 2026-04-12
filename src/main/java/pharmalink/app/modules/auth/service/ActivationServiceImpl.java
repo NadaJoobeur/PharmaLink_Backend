@@ -14,6 +14,8 @@ import pharmalink.app.modules.pharmacien.repo.PharmacienRepository;
 import pharmalink.app.shared.exception.ResourceNotFoundException;
 import pharmalink.app.shared.util.JwtUtil;
 
+// Ce fichier gère l'activation finale du compte pharmacien.
+// Quand l'activation réussit, la pharmacie passe au statut ACTIVE.
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -24,7 +26,8 @@ public class ActivationServiceImpl implements ActivationService {
     private final PharmacienRepository pharmacienRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // Cette méthode vérifie le token, crée le pharmacien et enregistre le mot de passe hashé.
+    // Cette méthode valide le token d'activation puis crée le pharmacien.
+    // Elle bascule ensuite la pharmacie de APPROUVEE vers ACTIVE.
     @Override
     public ActivationResponse activatePharmacien(ActivationRequest request) {
         String token = request.getToken();
@@ -35,7 +38,7 @@ public class ActivationServiceImpl implements ActivationService {
 
         String email = jwtUtil.extractEmail(token);
         Long pharmacieId = jwtUtil.extractPharmacieId(token);
-        
+
         if (!jwtUtil.isTokenValid(token, email)) {
             throw new RuntimeException("Token d'activation expiré ou invalide");
         }
@@ -45,12 +48,16 @@ public class ActivationServiceImpl implements ActivationService {
                         new ResourceNotFoundException("Pharmacie introuvable avec l'id : " + pharmacieId)
                 );
 
-        if (pharmacie.getStatut() != StatutPharmacie.VALIDEE) {
-            throw new RuntimeException("Cette pharmacie n'est pas encore validée");
+        if (pharmacie.getStatut() != StatutPharmacie.APPROUVEE) {
+            throw new RuntimeException("Cette pharmacie n'est pas encore approuvée");
         }
 
         if (!pharmacie.getOwnerEmail().equalsIgnoreCase(email)) {
             throw new RuntimeException("Le token ne correspond pas au propriétaire de cette pharmacie");
+        }
+
+        if (pharmacienRepository.existsByPharmacieId(pharmacie.getId())) {
+            throw new RuntimeException("Un pharmacien existe déjà pour cette pharmacie");
         }
 
         if (pharmacienRepository.existsByEmail(email)) {
@@ -67,6 +74,9 @@ public class ActivationServiceImpl implements ActivationService {
         );
 
         pharmacienRepository.save(pharmacien);
+
+        pharmacie.setStatut(StatutPharmacie.ACTIVE);
+        pharmacieRepository.save(pharmacie);
 
         return ActivationResponse.builder()
                 .message("Compte pharmacien activé avec succès")

@@ -1,13 +1,15 @@
 package pharmalink.app.modules.pharmacien.model;
 
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.PrimaryKeyJoinColumn;
+import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import pharmalink.app.modules.auth.model.Utilisateur;
-import pharmalink.app.modules.pharmacie.model.Pharmacie;
+import pharmalink.app.modules.auth.model.EmployePharmacie;
 import pharmalink.app.modules.auth.model.Role;
 import pharmalink.app.modules.auth.model.StatutUtilisateur;
+import pharmalink.app.modules.pharmacie.model.Pharmacie;
 
 @Entity
 @Table(name = "pharmaciens")
@@ -15,14 +17,8 @@ import pharmalink.app.modules.auth.model.StatutUtilisateur;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Pharmacien extends Utilisateur {
+public class Pharmacien extends EmployePharmacie {
 
-    // Lien vers la pharmacie validée
-    @OneToOne
-    @JoinColumn(name = "pharmacie_id", nullable = false)
-    private Pharmacie pharmacie;
-
-    // Constructeur utilisé après validation admin
     public Pharmacien(String email,
                       String password,
                       String nom,
@@ -37,6 +33,6 @@ public class Pharmacien extends Utilisateur {
         this.setRole(Role.PHARMACIEN);
         this.setStatut(StatutUtilisateur.ACTIF);
         this.setCreatedByAdmin(false);
-        this.pharmacie = pharmacie;
+        this.setPharmacie(pharmacie);
     }
 }

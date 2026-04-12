@@ -6,38 +6,36 @@ import pharmalink.app.modules.pharmacie.model.StatutPharmacie;
 
 import java.time.LocalDateTime;
 
+// Ce fichier décrit la réponse renvoyée au frontend pour une pharmacie.
+// Il expose aussi l'état calculé de l'invitation pour simplifier l'affichage dans le modal.
 @Getter
 @Builder
 public class PharmacieResponse {
 
     private Long id;
 
-    // ── Informations pharmacie ────────────────────────────
     private String nom;
     private String telephone;
     private String horaires;
     private Boolean estOuvert;
-    private Boolean estValide;
 
-    // ── Adresse ───────────────────────────────────────────
     private String numeroBatiment;
     private String rue;
     private String ville;
     private Integer codePostal;
     private String pays;
 
-    // ── GPS ───────────────────────────────────────────────
     private Double latitude;
     private Double longitude;
 
-    // ── Informations propriétaire ─────────────────────────
     private String ownerNom;
     private String ownerPrenom;
     private String ownerEmail;
     private String ownerTelephone;
 
-    // ── Workflow ──────────────────────────────────────────
     private StatutPharmacie statut;
+    private LocalDateTime dateEnvoiLienActivation;
+    private Boolean invitationExpiree;
     private LocalDateTime dateCreation;
     private LocalDateTime dateMiseAJour;
     private String motifRefus;

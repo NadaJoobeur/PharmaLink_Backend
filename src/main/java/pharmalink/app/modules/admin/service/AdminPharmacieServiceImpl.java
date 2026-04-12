@@ -21,9 +21,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 
+// Ce fichier gère les actions admin sur les pharmacies.
+// Il centralise la consultation, l'approbation, le refus et l'envoi du lien d'activation.
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -40,7 +43,8 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
     @Value("${app.frontend.activation-url}")
     private String frontendActivationUrl;
 
-    // Cette méthode retourne toutes les demandes pharmacie triées par date décroissante.
+    // Cette méthode retourne toutes les pharmacies triées par date décroissante.
+    // Elle alimente la liste admin et ses filtres par statut.
     @Override
     public List<PharmacieResponse> getAllPharmacies() {
         return pharmacieRepository.findAll()
@@ -50,7 +54,8 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                 .toList();
     }
 
-    // Cette méthode retourne le détail d'une pharmacie existante.
+    // Cette méthode retourne une pharmacie précise.
+    // Elle est utilisée pour afficher le détail dans le modal admin.
     @Override
     public PharmacieResponse getPharmacyById(Long id) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -61,7 +66,8 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(pharmacie);
     }
 
-    // Cette méthode retourne un document justificatif stocké pour une pharmacie.
+    // Cette méthode retourne un document justificatif de la pharmacie.
+    // Elle sécurise le chemin avant de servir le fichier.
     @Override
     public PharmacieDocumentContent getPharmacyDocument(Long id, String type) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -83,7 +89,8 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return new PharmacieDocumentContent(resource, mediaType, documentPath.getFileName().toString());
     }
 
-    // Cette méthode valide une pharmacie en attente et envoie le lien d'activation.
+    // Cette méthode approuve une pharmacie en attente et envoie le lien d'activation.
+    // Elle enregistre aussi la date d'envoi pour pouvoir calculer l'expiration de l'invitation.
     @Override
     @Transactional
     public PharmacieResponse validatePharmacy(Long id) {
@@ -93,11 +100,11 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                 );
 
         if (pharmacie.getStatut() != StatutPharmacie.EN_ATTENTE) {
-            throw new RuntimeException("Seules les demandes en attente peuvent être validées");
+            throw new RuntimeException("Seules les demandes en attente peuvent être approuvées");
         }
 
-        pharmacie.setStatut(StatutPharmacie.VALIDEE);
-        pharmacie.setEstValide(true);
+        pharmacie.setStatut(StatutPharmacie.APPROUVEE);
+        pharmacie.setDateEnvoiLienActivation(LocalDateTime.now());
         pharmacie.setMotifRefus(null);
 
         String activationToken = jwtUtil.generatePharmacyActivationToken(
@@ -115,11 +122,11 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         );
 
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
-
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Cette méthode refuse une pharmacie en attente, enregistre le motif et envoie l'email de refus.
+    // Cette méthode refuse une pharmacie en attente.
+    // Elle conserve le motif pour l'afficher ensuite dans l'interface admin.
     @Override
     @Transactional
     public PharmacieResponse rejectPharmacy(Long id, String motif) {
@@ -133,7 +140,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         }
 
         pharmacie.setStatut(StatutPharmacie.REFUSEE);
-        pharmacie.setEstValide(false);
         pharmacie.setMotifRefus(motif);
 
         emailService.sendPharmacyRejectionEmail(
@@ -144,17 +150,18 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         );
 
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
-
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Cette méthode construit le lien frontend contenant le token d'activation signé.
+    // Cette méthode construit le lien frontend contenant le token signé.
+    // Elle prépare l'URL qui sera envoyée par email au pharmacien.
     private String buildActivationLink(String token) {
         return frontendActivationUrl + "?token=" +
                 URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 
     // Cette méthode choisit le bon chemin de document selon le type demandé.
+    // Elle évite de dupliquer la logique de sélection des pièces jointes.
     private String resolveDocumentPath(Pharmacie pharmacie, String type) {
         return switch (type.toLowerCase()) {
             case "cnopt" -> pharmacie.getCheminCnopt();
@@ -163,7 +170,8 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         };
     }
 
-    // Cette méthode détecte le type MIME du document à servir.
+    // Cette méthode détecte le type MIME du document.
+    // Elle permet de servir correctement les pdf et les images côté navigateur.
     private MediaType detectMediaType(Path documentPath) {
         try {
             String contentType = Files.probeContentType(documentPath);

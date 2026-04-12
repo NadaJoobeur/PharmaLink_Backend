@@ -13,4 +13,7 @@ public interface PharmacienRepository extends JpaRepository<Pharmacien, Long> {
     Optional<Pharmacien> findByEmail(String email);
 
     boolean existsByEmail(String email);
+
+    boolean existsByPharmacieId(Long pharmacieId);
+
 }
