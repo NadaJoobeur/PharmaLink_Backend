@@ -1,4 +1,4 @@
-package pharmalink.app.config;
+﻿package pharmalink.app.config;
 
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -10,11 +10,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration
+// Configure la documentation OpenAPI et le schema de securite JWT.
 public class OpenApiConfig {
 
     private static final String BEARER_AUTH_SCHEME = "bearerAuth";
 
     @Bean
+// Construit la specification OpenAPI exposee par Swagger.
     public OpenAPI medFinderOpenApi() {
         return new OpenAPI()
                 .info(new Info()

@@ -1,4 +1,4 @@
-package pharmalink.app.config;
+﻿package pharmalink.app.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
 import org.springframework.context.ApplicationContextInitializer;
@@ -7,15 +7,17 @@ import org.springframework.core.env.MapPropertySource;
 
 import java.util.Map;
 
+// Charge les variables du fichier .env dans l'environnement Spring.
 public class DotenvConfig implements
         ApplicationContextInitializer<ConfigurableApplicationContext> {
             
     @Override
+// Injecte les variables utiles au projet avant le demarrage du contexte.
     public void initialize(ConfigurableApplicationContext context) {
         Dotenv dotenv = Dotenv.configure()
                 .ignoreIfMissing()  // pas d'erreur si .env absent (prod)
                 .load();
-                System.out.println("DotenvConfig exécuté");
+                System.out.println("DotenvConfig exÃ©cutÃ©");
 
                 Map<String, Object> envVars = Map.ofEntries(
                 Map.entry("DB_URL", dotenv.get("DB_URL", "")),
