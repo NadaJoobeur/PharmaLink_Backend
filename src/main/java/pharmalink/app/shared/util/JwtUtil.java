@@ -39,21 +39,53 @@ public class JwtUtil {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
-    public String generateToken(String email, String role) {
-        return generateToken(email, role, false);
-    }
+    // Génère un token simple sans permissions ni option remember-me.
+// Cette méthode garde la compatibilité avec les anciens appels.
+public String generateToken(String email, String role) {
+    return generateToken(email, role, null, false);
+}
 
-    public String generateToken(String email, String role, boolean rememberMe) {
-        long tokenExpiration = rememberMe ? rememberExpiration : expiration;
+// Génère un token standard avec ou sans remember-me.
+// Elle est utilisée pour les utilisateurs qui n'ont pas de permissions spécifiques à embarquer.
+public String generateToken(String email, String role, boolean rememberMe) {
+    return generateToken(email, role, null, rememberMe);
+}
 
+// Génère un token complet avec rôle, permissions éventuelles et durée adaptée.
+// Pour un assistant, les permissions sont ajoutées afin que le frontend puisse les lire depuis le JWT.
+public String generateToken(String email,
+                            String role,
+                            Set<PermissionAssistant> permissions,
+                            boolean rememberMe) {
+    long tokenExpiration = rememberMe ? rememberExpiration : expiration;
+
+    Date issuedAt = new Date();
+    Date expiresAt = new Date(System.currentTimeMillis() + tokenExpiration);
+
+    if (permissions != null && !permissions.isEmpty()) {
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
-                .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + tokenExpiration))
+                .claim("permissions", permissions.stream()
+                        .filter(Objects::nonNull)
+                        .map(Enum::name)
+                        .sorted()
+                        .toList())
+                .issuedAt(issuedAt)
+                .expiration(expiresAt)
                 .signWith(getSigningKey())
                 .compact();
     }
+
+    return Jwts.builder()
+            .subject(email)
+            .claim("role", role)
+            .issuedAt(issuedAt)
+            .expiration(expiresAt)
+            .signWith(getSigningKey())
+            .compact();
+}
+
 
     public String generateTempToken(String email) {
         return Jwts.builder()

@@ -81,9 +81,10 @@ public class AdminServiceImpl implements AdminService {
                 .orElseThrow(() -> new RuntimeException("Admin introuvable"));
 
         // 3. Valider le code TOTP
-        if (!totpUtil.validateCode(admin.getTotpSecret(), request.getTotpCode())) {
-            throw new RuntimeException("Code TOTP invalide");
+        if (!totpUtil.validateCode(admin.getTotpSecret(), Integer.parseInt(request.getTotpCode()))) {
+                throw new RuntimeException("Code TOTP invalide");
         }
+
 
         // 4. Générer le token final avec accès complet
         String finalToken = jwtUtil.generateToken(

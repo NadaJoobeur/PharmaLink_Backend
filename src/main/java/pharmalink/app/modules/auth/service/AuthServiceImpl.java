@@ -35,6 +35,8 @@ import pharmalink.app.shared.exception.UnauthorizedException;
 import pharmalink.app.shared.service.EmailService;
 import pharmalink.app.shared.util.JwtUtil;
 import pharmalink.app.shared.util.TotpUtil;
+import pharmalink.app.modules.assistant.model.Assistant;
+
 
 /**
  * Ce service gère l’authentification et les opérations liées au compte utilisateur.
@@ -91,13 +93,25 @@ public class AuthServiceImpl implements AuthService {
             return buildAdminStepOneResponse(utilisateur.getEmail());
         }
 
-        String token = jwtUtil.generateToken(
-                utilisateur.getEmail(),
-                utilisateur.getRole().name(),
-                Boolean.TRUE.equals(request.getRememberMe())
-        );
+        String token;
+
+        if (utilisateur instanceof Assistant assistant) {
+            token = jwtUtil.generateToken(
+                    utilisateur.getEmail(),
+                    utilisateur.getRole().name(),
+                    assistant.getPermissions(),
+                    Boolean.TRUE.equals(request.getRememberMe())
+            );
+        } else {
+            token = jwtUtil.generateToken(
+                    utilisateur.getEmail(),
+                    utilisateur.getRole().name(),
+                    Boolean.TRUE.equals(request.getRememberMe())
+            );
+        }
 
         return authMapper.toAuthResponse(utilisateur, token);
+
     }
 
     /**
