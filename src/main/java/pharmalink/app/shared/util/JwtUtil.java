@@ -31,16 +31,26 @@ public class JwtUtil {
     @Value("${jwt.activation-expiration}")
     private long activationExpiration;
 
+    @Value("${jwt.remember-expiration}")
+    private long rememberExpiration;
+    
+    // ── Clé secrète ───────────────────────────────────────────
     private SecretKey getSigningKey() {
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 
     public String generateToken(String email, String role) {
+        return generateToken(email, role, false);
+    }
+
+    public String generateToken(String email, String role, boolean rememberMe) {
+        long tokenExpiration = rememberMe ? rememberExpiration : expiration;
+
         return Jwts.builder()
                 .subject(email)
                 .claim("role", role)
                 .issuedAt(new Date())
-                .expiration(new Date(System.currentTimeMillis() + expiration))
+                .expiration(new Date(System.currentTimeMillis() + tokenExpiration))
                 .signWith(getSigningKey())
                 .compact();
     }

@@ -46,6 +46,16 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private Boolean createdByAdmin;
 
+    @Column(unique = true)
+    private String emailVerificationToken;
+
+    private LocalDateTime emailVerificationTokenExpiresAt;
+
+    @Column(unique = true)
+    private String passwordResetToken;
+
+    private LocalDateTime passwordResetTokenExpiresAt;
+
     @PrePersist
     private void prePersist() {
         this.dateInscription = LocalDateTime.now();

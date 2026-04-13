@@ -24,6 +24,7 @@ public class DotenvConfig implements
                 Map.entry("JWT_SECRET", dotenv.get("JWT_SECRET", "")),
                 Map.entry("JWT_EXPIRATION", dotenv.get("JWT_EXPIRATION", "")),
                 Map.entry("JWT_TEMP_EXPIRATION", dotenv.get("JWT_TEMP_EXPIRATION", "")),
+                Map.entry("JWT_REMEMBER_EXPIRATION", dotenv.get("JWT_REMEMBER_EXPIRATION", "2592000000")),
                 Map.entry("ADMIN_EMAIL", dotenv.get("ADMIN_EMAIL", "")),
                 Map.entry("ADMIN_PASSWORD", dotenv.get("ADMIN_PASSWORD", "")),
                 Map.entry("ADMIN_NOM", dotenv.get("ADMIN_NOM", "")),
@@ -36,7 +37,12 @@ public class DotenvConfig implements
                 Map.entry("MAIL_SMTP_AUTH", dotenv.get("MAIL_SMTP_AUTH", "false")),
                 Map.entry("MAIL_SMTP_STARTTLS_ENABLE", dotenv.get("MAIL_SMTP_STARTTLS_ENABLE", "false")),
                 Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", "")),
-                Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", ""))
+                Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", "")),
+                Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get("APP_FRONTEND_VERIFY_URL", "http://localhost:8080/api/auth/verify-email")),
+                Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get("APP_FRONTEND_RESET_PASSWORD_URL", "http://localhost:4200/auth/reset-password")),
+                Map.entry("APP_MAIL_FROM", dotenv.get("APP_MAIL_FROM", "no-reply@pharmalink.local")),
+                Map.entry("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", dotenv.get("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", "1440")),
+                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get("APP_PASSWORD_RESET_EXPIRATION_MINUTES", "30"))
         );
 
 
