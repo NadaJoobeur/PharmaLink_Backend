@@ -1,9 +1,9 @@
-﻿package pharmalink.app.shared.jwt;
+package pharmalink.app.shared.jwt;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
-import pharmalink.app.features.users.model.PermissionAssistant;
+import pharmalink.app.domain.accounts.model.PermissionAssistant;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;

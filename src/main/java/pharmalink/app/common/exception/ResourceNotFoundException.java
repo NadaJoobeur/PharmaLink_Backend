@@ -1,4 +1,4 @@
-﻿package pharmalink.app.common.exception;
+package pharmalink.app.common.exception;
 
 // Signale qu'une ressource demandee n'existe pas ou plus.
 public class ResourceNotFoundException extends RuntimeException {

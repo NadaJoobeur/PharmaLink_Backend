@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.service;
+package pharmalink.app.features.auth.service;
 
 import pharmalink.app.features.auth.dto.AuthResponse;
 import pharmalink.app.features.auth.dto.ForgotPasswordRequest;

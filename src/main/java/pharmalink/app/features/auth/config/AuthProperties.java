@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.config;
+package pharmalink.app.features.auth.config;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

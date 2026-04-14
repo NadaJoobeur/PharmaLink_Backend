@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.dto;
+package pharmalink.app.features.auth.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;

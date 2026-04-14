@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.controller;
+package pharmalink.app.features.auth.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

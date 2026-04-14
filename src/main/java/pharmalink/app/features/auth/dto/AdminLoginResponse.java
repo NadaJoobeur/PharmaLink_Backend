@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.dto;
+package pharmalink.app.features.auth.dto;
 
 import lombok.Builder;
 import lombok.Getter;

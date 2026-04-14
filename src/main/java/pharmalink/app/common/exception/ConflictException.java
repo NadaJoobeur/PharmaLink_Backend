@@ -1,4 +1,4 @@
-﻿package pharmalink.app.common.exception;
+package pharmalink.app.common.exception;
 
 // Signale qu'une operation entre en conflit avec l'etat courant des donnees.
 public class ConflictException extends RuntimeException {

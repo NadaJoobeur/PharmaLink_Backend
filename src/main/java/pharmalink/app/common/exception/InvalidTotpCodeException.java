@@ -1,4 +1,4 @@
-﻿package pharmalink.app.common.exception;
+package pharmalink.app.common.exception;
 
 // Signale qu'un code TOTP fourni n'est pas valide.
 public class InvalidTotpCodeException extends RuntimeException {

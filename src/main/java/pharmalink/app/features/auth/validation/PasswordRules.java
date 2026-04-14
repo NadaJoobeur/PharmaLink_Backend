@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.validation;
+package pharmalink.app.features.auth.validation;
 
 // Centralise les regles de complexite du mot de passe utilisees par les DTOs.
 public final class PasswordRules {

@@ -1,4 +1,4 @@
-﻿package pharmalink.app;
+package pharmalink.app;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

@@ -1,4 +1,4 @@
-﻿package pharmalink.app.features.auth.controller;
+package pharmalink.app.features.auth.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -13,9 +13,9 @@ import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.auth.dto.PatientRegisterRequest;
 import pharmalink.app.features.auth.dto.ResetPasswordRequest;
 import pharmalink.app.features.auth.service.AuthService;
-import pharmalink.app.features.pharmacies.onboarding.dto.PharmacienActivationResponse;
-import pharmalink.app.features.pharmacies.onboarding.service.PharmacienActivationService;
-import pharmalink.app.features.pharmacies.onboarding.dto.PharmacienActivationRequest;
+import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationResponse;
+import pharmalink.app.features.pharmacy.onboarding.service.PharmacienActivationService;
+import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationRequest;
 
 import org.springframework.web.servlet.view.RedirectView;
 

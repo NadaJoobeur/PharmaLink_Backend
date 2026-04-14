@@ -1,4 +1,4 @@
-﻿package pharmalink.app.shared.totp;
+package pharmalink.app.shared.totp;
 
 import com.warrenstrange.googleauth.GoogleAuthenticator;
 import com.warrenstrange.googleauth.GoogleAuthenticatorKey;

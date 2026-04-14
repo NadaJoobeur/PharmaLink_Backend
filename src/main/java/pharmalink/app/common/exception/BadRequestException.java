@@ -1,4 +1,4 @@
-﻿package pharmalink.app.common.exception;
+package pharmalink.app.common.exception;
 
 // Signale qu'une requete utilisateur est invalide cote metier.
 public class BadRequestException extends RuntimeException {

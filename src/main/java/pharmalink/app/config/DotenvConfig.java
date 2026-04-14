@@ -1,4 +1,4 @@
-﻿package pharmalink.app.config;
+package pharmalink.app.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
 import org.springframework.context.ApplicationContextInitializer;

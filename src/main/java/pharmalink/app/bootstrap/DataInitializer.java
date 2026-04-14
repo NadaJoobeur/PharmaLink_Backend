@@ -1,4 +1,4 @@
-﻿package pharmalink.app.bootstrap;
+package pharmalink.app.bootstrap;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -8,8 +8,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import pharmalink.app.features.users.model.Admin;
-import pharmalink.app.features.users.repository.AdminRepository;
+import pharmalink.app.domain.accounts.model.Admin;
+import pharmalink.app.domain.accounts.repository.AdminRepository;
 
 @Slf4j
 @Component

@@ -1,4 +1,4 @@
-﻿package pharmalink.app.shared.mail;
+package pharmalink.app.shared.mail;
 
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * Ce service centralise l'envoi des emails de l'application.
- * Il gÃ¨re les emails HTML mÃ©tier et les emails simples comme le reset password.
+ * Il gère les emails HTML mÃ©tier et les emails simples comme le reset password.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,8 +24,8 @@ public class EmailService {
     private String fromEmail;
 
     /**
-     * Cette mÃ©thode envoie l'email d'activation du compte pharmacien.
-     * Le contenu est envoyÃ© en HTML.
+     * Cette méthode envoie l'email d'activation du compte pharmacien.
+     * Le contenu est envoyé en HTML.
      */
 // Envoie l'email d'activation du compte pharmacien proprietaire.
     public void sendPharmacyActivationEmail(
@@ -50,8 +50,8 @@ public class EmailService {
     }
 
     /**
-     * Cette mÃ©thode envoie l'email de refus d'inscription d'une pharmacie.
-     * Le contenu est envoyÃ© en HTML avec le motif du refus.
+     * Cette méthode envoie l'email de refus d'inscription d'une pharmacie.
+     * Le contenu est envoyé en HTML avec le motif du refus.
      */
 // Envoie l'email de refus d'une demande pharmacie.
     public void sendPharmacyRejectionEmail(
@@ -77,7 +77,7 @@ public class EmailService {
 
     /**
      * Cette mÃ©thode envoie l'email d'activation du compte assistant.
-     * Le contenu est envoyÃ© en HTML.
+     * Le contenu est envoyé en HTML.
      */
 // Envoie l'email d'activation du compte assistant.
     public void sendAssistantActivationEmail(

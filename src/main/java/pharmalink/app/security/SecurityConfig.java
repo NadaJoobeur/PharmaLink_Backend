@@ -1,4 +1,4 @@
-﻿package pharmalink.app.security;
+package pharmalink.app.security;
 
 import lombok.RequiredArgsConstructor;
 

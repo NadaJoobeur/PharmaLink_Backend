@@ -1,17 +1,17 @@
-﻿package pharmalink.app.features.auth.service;
+package pharmalink.app.features.auth.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
 
+import pharmalink.app.domain.accounts.model.Admin;
+import pharmalink.app.domain.accounts.repository.AdminRepository;
 import pharmalink.app.features.auth.dto.AdminLoginRequest;
 import pharmalink.app.features.auth.dto.AdminLoginResponse;
 import pharmalink.app.features.auth.dto.QrCodeRequest;
 import pharmalink.app.features.auth.dto.QrCodeResponse;
 import pharmalink.app.features.auth.dto.TotpVerifyRequest;
-import pharmalink.app.features.users.model.Admin;
-import pharmalink.app.features.users.repository.AdminRepository;
 import pharmalink.app.shared.jwt.JwtUtil;
 import pharmalink.app.shared.totp.TotpUtil;
 

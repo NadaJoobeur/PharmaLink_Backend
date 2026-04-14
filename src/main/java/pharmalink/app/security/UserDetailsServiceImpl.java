@@ -1,4 +1,4 @@
-﻿package pharmalink.app.security;
+package pharmalink.app.security;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -8,10 +8,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import pharmalink.app.features.users.model.Assistant;
-import pharmalink.app.features.users.model.StatutUtilisateur;
-import pharmalink.app.features.users.model.Utilisateur;
-import pharmalink.app.features.users.repository.UtilisateurRepository;
+import pharmalink.app.domain.accounts.model.Assistant;
+import pharmalink.app.domain.accounts.model.StatutUtilisateur;
+import pharmalink.app.domain.accounts.model.Utilisateur;
+import pharmalink.app.domain.accounts.repository.UtilisateurRepository;
 
 import java.util.ArrayList;
 import java.util.List;

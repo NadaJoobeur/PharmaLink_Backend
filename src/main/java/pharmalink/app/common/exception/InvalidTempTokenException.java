@@ -1,4 +1,4 @@
-﻿package pharmalink.app.common.exception;
+package pharmalink.app.common.exception;
 
 // Signale qu'un token temporaire ne peut pas etre utilise.
 public class InvalidTempTokenException extends RuntimeException {
