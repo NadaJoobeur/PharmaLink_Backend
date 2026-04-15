@@ -25,7 +25,7 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
-@EnableMethodSecurity          // permet @PreAuthorize dans les controllers
+@EnableMethodSecurity
 @RequiredArgsConstructor
 // Configure la securite HTTP, l'authentification et le CORS de l'application.
 public class SecurityConfig {
@@ -33,64 +33,54 @@ public class SecurityConfig {
     private final JwtFilter jwtFilter;
     private final UserDetailsServiceImpl userDetailsService;
 
-    // â”€â”€ ChaÃ®ne de filtres principale â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     @Bean
-// Definit la chaine de filtres et les regles d'acces de l'API.
+    // Definit la chaine de filtres et les regles d'acces de l'API.
     public SecurityFilterChain securityFilterChain(HttpSecurity http)
             throws Exception {
 
         http
-            // CORS (Cross-Origin Resource Sharing) pour autoriser Angular Ã  communiquer avec notre API
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-            // DÃ©sactiver CSRF (on utilise JWT, pas de sessions)
             .csrf(AbstractHttpConfigurer::disable)
-
-            // Pas de session cÃ´tÃ© serveur (stateless)
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
-
-            // DÃ©finir les routes
             .authorizeHttpRequests(auth -> auth
-
-                // Routes publiques (login / register)
-                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers(
+                        "/api/auth/login",
+                        "/api/auth/activate",
+                        "/api/auth/patient/register",
+                        "/api/auth/verify-email",
+                        "/api/auth/verify-email-redirect",
+                        "/api/auth/forgot-password",
+                        "/api/auth/reset-password",
+                        "/api/auth/assistants/activate"
+                ).permitAll()
                 .requestMatchers("/api/admin/login", "/api/admin/verify-totp").permitAll()
-                .requestMatchers("/api/admin/qr-code").permitAll()   // â† ajouter
+                .requestMatchers("/api/admin/qr-code").permitAll()
                 .requestMatchers("/api/pharmacie/register").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/error").permitAll()
-                
-                // Routes par rÃ´le
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/pharmacien/**").hasRole("PHARMACIEN")
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
                 .requestMatchers("/api/assistant/**").hasRole("ASSISTANT")
-
-                // Tout le reste â†’ authentifiÃ©
                 .anyRequest().authenticated()
             )
-
-            // Brancher notre provider d'authentification
             .authenticationProvider(authenticationProvider())
-
-            // Ajouter JwtFilter AVANT le filtre Spring Security par dÃ©faut
             .addFilterBefore(jwtFilter,
                 UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    // â”€â”€ Password encoder (BCrypt) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     @Bean
-// Expose l'encodeur de mot de passe utilise par l'application.
+    // Expose l'encodeur de mot de passe utilise par l'application.
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // â”€â”€ Authentication provider â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     @Bean
-// Construit le provider d'authentification base sur les utilisateurs charges.
+    // Construit le provider d'authentification base sur les utilisateurs charges.
     public AuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService);
@@ -98,15 +88,15 @@ public class SecurityConfig {
         return provider;
     }
 
-    // â”€â”€ Authentication manager (utilisÃ© dans AuthServiceImpl) â”€
     @Bean
-// Expose le gestionnaire d'authentification Spring au reste de l'application.
+    // Expose le gestionnaire d'authentification Spring au reste de l'application.
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration config) throws Exception {
         return config.getAuthenticationManager();
     }
+
     @Bean
-// Definit la configuration CORS autorisee pour le frontend.
+    // Definit la configuration CORS autorisee pour le frontend.
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 

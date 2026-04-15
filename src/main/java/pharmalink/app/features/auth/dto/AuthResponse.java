@@ -10,21 +10,25 @@ import java.util.Set;
 // Represente la reponse unifiee du login pour les utilisateurs de l'application.
 public class AuthResponse {
 
-    // Token final pour les utilisateurs non admin aprÃ¨s login complet.
+    // Retourne le token final pour les utilisateurs non admin.
     private String token;
 
-    // Token temporaire pour l'Ã©tape 1 du login admin avant validation TOTP.
+    // Retourne le token temporaire pour l'etape TOTP admin.
     private String tempToken;
 
-    // Indique si l'admin est en premier login pour lancer le setup TOTP.
+    // Indique si l'admin est en premier login.
     private boolean firstLogin;
 
-    // Informations renvoyÃ©es au frontend aprÃ¨s authentification.
+    // Retourne les informations de base du compte authentifie.
     private String role;
     private String nom;
     private String prenom;
     private String email;
 
-    // Rempli seulement pour l'assistant.
+    // Retourne les permissions uniquement pour l'assistant.
     private Set<String> permissions;
+
+    // Retourne la pharmacie rattachee si l'utilisateur en a une.
+    private Long pharmacyId;
+    private String pharmacyName;
 }
