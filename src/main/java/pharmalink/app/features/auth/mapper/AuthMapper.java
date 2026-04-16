@@ -2,8 +2,8 @@ package pharmalink.app.features.auth.mapper;
 
 import org.springframework.stereotype.Component;
 
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.Utilisateur;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.features.auth.dto.AuthResponse;
 
 import java.util.Collections;

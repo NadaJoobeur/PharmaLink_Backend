@@ -8,8 +8,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-import pharmalink.app.domain.accounts.model.Admin;
-import pharmalink.app.domain.accounts.repository.AdminRepository;
+import pharmalink.app.domain.comptes.model.Admin;
+import pharmalink.app.domain.comptes.repository.AdminRepository;
 
 @Slf4j
 @Component

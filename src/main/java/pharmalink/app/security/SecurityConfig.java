@@ -66,6 +66,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/pharmacien/**").hasRole("PHARMACIEN")
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
                 .requestMatchers("/api/assistant/**").hasRole("ASSISTANT")
+                .requestMatchers("/api/reclamations/**").hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
 
                 // Tout le reste â†’ authentifiÃ©
                 .anyRequest().authenticated()
@@ -111,7 +112,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         config.setAllowedOrigins(List.of("http://localhost:4200"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
 

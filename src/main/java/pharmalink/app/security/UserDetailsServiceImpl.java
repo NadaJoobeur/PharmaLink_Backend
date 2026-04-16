@@ -8,10 +8,10 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.StatutUtilisateur;
-import pharmalink.app.domain.accounts.model.Utilisateur;
-import pharmalink.app.domain.accounts.repository.UtilisateurRepository;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.Utilisateur;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 
 import java.util.ArrayList;
 import java.util.List;
