@@ -11,6 +11,7 @@ public record staffProfileResponse(
         String prenom,
         String email,
         String telephone,
+        String photoPath,
         Role role
 ) {
 }

@@ -33,6 +33,8 @@ public abstract class Utilisateur {
 
     private String telephone;
 
+    private String photoPath;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime dateInscription;
 
@@ -58,9 +60,8 @@ public abstract class Utilisateur {
     private LocalDateTime passwordResetTokenExpiresAt;
 
     @PrePersist
-// Initialise la date d'inscription avant la premiere persistence.
+    // Initialise la date d inscription avant la premiere persistence.
     private void prePersist() {
         this.dateInscription = LocalDateTime.now();
     }
 }
-

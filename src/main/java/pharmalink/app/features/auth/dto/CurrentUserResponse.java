@@ -14,6 +14,7 @@ public class CurrentUserResponse {
     private String nom;
     private String prenom;
     private String email;
+    private String photoPath;
     private Set<String> permissions;
     private Long pharmacyId;
     private String pharmacyName;

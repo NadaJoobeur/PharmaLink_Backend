@@ -18,6 +18,7 @@ public class StaffProfileMapper {
                 .prenom(utilisateur.getPrenom())
                 .email(utilisateur.getEmail())
                 .telephone(utilisateur.getTelephone())
+                .photoPath(utilisateur.getPhotoPath())
                 .role(utilisateur.getRole())
                 .build();
     }
