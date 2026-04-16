@@ -53,7 +53,7 @@ public class PharmacyFeatureAuthorizationService {
                         .orElse(false));
     }
 
-    // Verifie que le pharmacien connecte appartient a la pharmacie cible.
+    // Verifie que le pharmacien connecté appartient a la pharmacie cible.
     private boolean belongsToPharmacy(Pharmacien pharmacien, Long pharmacieId) {
         return pharmacien.getPharmacie() != null
                 && pharmacieId.equals(pharmacien.getPharmacie().getId());
