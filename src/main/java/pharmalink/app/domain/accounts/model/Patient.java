@@ -14,16 +14,17 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
+
 // Represente un patient et ses coordonnees utiles aux recherches locales.
 public class Patient extends Utilisateur {
 
-    @Column(nullable = false)
+    @Column
     private Double latitude;
 
-    @Column(nullable = false)
+    @Column
     private Double longitude;
 
-// Initialise un patient avec ses informations de compte et sa localisation.
+    // Initialise un patient avec ses informations de compte et sa localisation.
     public Patient(String email,
                    String password,
                    String nom,

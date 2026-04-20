@@ -18,4 +18,5 @@ public class CurrentUserResponse {
     private Set<String> permissions;
     private Long pharmacyId;
     private String pharmacyName;
+    private String onboardingRoute;
 }

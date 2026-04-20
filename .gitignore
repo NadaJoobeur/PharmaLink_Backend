@@ -33,3 +33,6 @@ build/
 .vscode/
 .env
 API_HANDOFF.md
+
+# Ignore les fichiers uploades localement par l application.
+storage/

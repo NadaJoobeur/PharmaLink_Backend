@@ -31,4 +31,5 @@ public class AuthResponse {
     // Retourne la pharmacie rattachee si l'utilisateur en a une.
     private Long pharmacyId;
     private String pharmacyName;
+    private String onboardingRoute;
 }

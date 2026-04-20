@@ -20,5 +20,9 @@ public class PharmacyProfileResponse {
     private String ville;
     private Integer codePostal;
     private String pays;
+    private Double latitude;
+    private Double longitude;
+    private boolean cnoptUploaded;
+    private boolean autorisationUploaded;
     private LocalDateTime dateMiseAJour;
 }

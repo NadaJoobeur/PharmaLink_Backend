@@ -213,4 +213,41 @@ public class EmailService {
                 </html>
                 """.formatted(assistantFullName, pharmacyName, activationLink);
     }
+    // Envoie l email de credentials pour un compte cree par admin.
+    public void sendAdminCreatedAccountEmail(
+            String toEmail,
+            String fullName,
+            String rawPassword
+    ) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+
+            helper.setFrom(fromEmail);
+            helper.setTo(toEmail);
+            helper.setSubject("Vos acces MedFinder");
+            helper.setText(buildAdminCreatedAccountEmail(fullName, toEmail, rawPassword), true);
+
+            mailSender.send(message);
+        } catch (MessagingException e) {
+            throw new RuntimeException("Erreur lors de l'envoi de l'email de creation admin", e);
+        }
+    }
+
+    // Construit le contenu HTML de l email envoye apres creation admin.
+    private String buildAdminCreatedAccountEmail(String fullName, String email, String rawPassword) {
+        return """
+                <html>
+                <body style="font-family: Arial, sans-serif; color: #1f2937;">
+                    <h2>Votre compte MedFinder a ete cree</h2>
+                    <p>Bonjour %s,</p>
+                    <p>Un administrateur a cree votre compte.</p>
+                    <p><strong>Email :</strong> %s</p>
+                    <p><strong>Mot de passe :</strong> %s</p>
+                    <p>Vous pourrez modifier votre mot de passe apres connexion depuis vos parametres.</p>
+                </body>
+                </html>
+                """.formatted(fullName, email, rawPassword);
+    }
 }
+

@@ -7,14 +7,12 @@ import lombok.Setter;
 
 import java.time.LocalDateTime;
 
-// Ce fichier reprÃ©sente l'entitÃ© pharmacie stockÃ©e en base.
-// Il contient les donnÃ©es mÃ©tier de la demande, du workflow et de l'invitation d'activation.
+// Represente une pharmacie et son etat dans le workflow d'inscription.
 @Entity
 @Table(name = "pharmacies")
 @Getter
 @Setter
 @NoArgsConstructor
-// Represente une pharmacie et son etat dans le workflow d'inscription.
 public class Pharmacie {
 
     @Id
@@ -24,34 +22,34 @@ public class Pharmacie {
     @Column(nullable = false)
     private String nom;
 
-    @Column(nullable = false)
+    @Column
     private String telephone;
 
-    @Column(nullable = false)
+    @Column
     private String horaires;
 
     @Column(nullable = false)
     private Boolean estOuvert = false;
 
-    @Column(nullable = false)
+    @Column
     private String numeroBatiment;
 
-    @Column(nullable = false)
+    @Column
     private String rue;
 
-    @Column(nullable = false)
+    @Column
     private String ville;
 
-    @Column(nullable = false)
+    @Column
     private Integer codePostal;
 
-    @Column(nullable = false)
+    @Column
     private String pays;
 
-    @Column(nullable = false)
+    @Column
     private Double latitude;
 
-    @Column(nullable = false)
+    @Column
     private Double longitude;
 
     @Column(nullable = false)
@@ -88,19 +86,13 @@ public class Pharmacie {
     @Column
     private String motifRefus;
 
-    // Cette mÃ©thode initialise les dates lors de la crÃ©ation.
-    // Elle garde un historique simple du cycle de vie de la pharmacie.
     @PrePersist
-// Initialise les dates de creation et de mise a jour avant insertion.
     private void prePersist() {
         this.dateCreation = LocalDateTime.now();
         this.dateMiseAJour = LocalDateTime.now();
     }
 
-    // Cette mÃ©thode met Ã  jour automatiquement la date de modification.
-    // Elle permet de savoir quand la pharmacie a Ã©tÃ© modifiÃ©e pour la derniÃ¨re fois.
     @PreUpdate
-// Met a jour automatiquement la date de modification avant sauvegarde.
     private void preUpdate() {
         this.dateMiseAJour = LocalDateTime.now();
     }

@@ -33,5 +33,10 @@ public class UpdatePharmacyProfileRequest {
 
     @NotBlank(message = "Le pays est obligatoire")
     private String pays;
-}
 
+    @NotNull(message = "La latitude est obligatoire")
+    private Double latitude;
+
+    @NotNull(message = "La longitude est obligatoire")
+    private Double longitude;
+}

@@ -5,6 +5,8 @@ import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -12,12 +14,11 @@ import java.util.Optional;
 // Fournit l'acces aux pharmacies stockees en base de donnees.
 public interface PharmacieRepository extends JpaRepository<Pharmacie, Long> {
 
-    // VÃ©rifier si une demande existe dÃ©jÃ  pour cet email
     boolean existsByOwnerEmail(String ownerEmail);
 
-    // Lister les demandes par statut (utilisÃ© par l'admin)
     List<Pharmacie> findByStatut(StatutPharmacie statut);
 
-    // Trouver par email propriÃ©taire (utilisÃ© aprÃ¨s validation)
+    List<Pharmacie> findByStatutInOrderByNomAsc(Collection<StatutPharmacie> statuts);
+
     Optional<Pharmacie> findByOwnerEmail(String ownerEmail);
 }
