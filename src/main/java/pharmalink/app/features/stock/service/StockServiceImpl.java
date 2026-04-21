@@ -90,10 +90,24 @@ public class StockServiceImpl implements StockService {
     }
 
     @Override
-    // Met a jour uniquement les champs locaux du stock sans toucher au medicament global.
+    // Met a jour completement un stock en le rattachant au bon medicament si besoin.
     public StockResponse modifierStock(Long pharmacieId, Long stockId, StockUpdateRequest request) {
         Stock stock = findStockByIdAndPharmacieId(stockId, pharmacieId);
+        Medicament medicament = findOrCreateMedicament(
+                request.nomCommercial(),
+                request.dci(),
+                request.dosage(),
+                request.forme(),
+                request.laboratoire()
+        );
 
+        stockRepository.findByPharmacieIdAndMedicamentId(pharmacieId, medicament.getId())
+                .filter(existingStock -> !existingStock.getId().equals(stockId))
+                .ifPresent(existingStock -> {
+                    throw new ConflictException("Ce medicament est deja dans votre stock");
+                });
+
+        stock.setMedicament(medicament);
         stock.setQuantite(request.quantite());
         stock.setPrixVente(request.prixVente());
         stock.setSeuilAlerte(request.seuilAlerte());

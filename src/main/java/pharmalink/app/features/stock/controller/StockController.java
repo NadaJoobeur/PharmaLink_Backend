@@ -49,7 +49,7 @@ public class StockController {
 
     // Cree un nouveau stock pour une pharmacie autorisee.
     @PostMapping
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canManageStock(authentication, #pharmacieId)")
     public ResponseEntity<StockResponse> ajouterStock(
             @PathVariable Long pharmacieId,
             @Valid @RequestBody StockCreateRequest request
@@ -68,9 +68,9 @@ public class StockController {
         return ResponseEntity.ok(stockService.getStock(pharmacieId, stockId));
     }
 
-    // Met a jour un stock existant pour une pharmacie autorisee.
+    // Met a jour completement un stock existant et son rattachement medicament.
     @PutMapping("/{stockId}")
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canManageStock(authentication, #pharmacieId)")
     public ResponseEntity<StockResponse> modifierStock(
             @PathVariable Long pharmacieId,
             @PathVariable Long stockId,
@@ -81,7 +81,7 @@ public class StockController {
 
     // Supprime un stock existant pour une pharmacie autorisee.
     @DeleteMapping("/{stockId}")
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canManageStock(authentication, #pharmacieId)")
     public ResponseEntity<Void> supprimerStock(
             @PathVariable Long pharmacieId,
             @PathVariable Long stockId

@@ -4,10 +4,27 @@ import java.math.BigDecimal;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import pharmalink.app.domain.medicaments.model.FormeGalenique;
 
-// Requete de mise a jour d un stock limitee aux champs propres a la pharmacie.
+// Requete de mise a jour complete d un stock et de son identite medicament.
 public record StockUpdateRequest(
+
+        @NotBlank(message = "Le nom commercial est obligatoire")
+        String nomCommercial,
+
+        @NotBlank(message = "La DCI est obligatoire")
+        String dci,
+
+        @NotBlank(message = "Le dosage est obligatoire")
+        String dosage,
+
+        @NotNull(message = "La forme galenique est obligatoire")
+        FormeGalenique forme,
+
+        @NotBlank(message = "Le laboratoire est obligatoire")
+        String laboratoire,
 
         @NotNull(message = "La quantite est obligatoire")
         @Min(value = 0, message = "La quantite doit etre superieure ou egale a 0")
