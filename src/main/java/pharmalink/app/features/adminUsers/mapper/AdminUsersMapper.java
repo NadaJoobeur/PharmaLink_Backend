@@ -1,14 +1,14 @@
 package pharmalink.app.features.adminUsers.mapper;
 
 import org.springframework.stereotype.Component;
-import pharmalink.app.domain.accounts.model.Admin;
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.EmployePharmacie;
-import pharmalink.app.domain.accounts.model.Patient;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
-import pharmalink.app.domain.accounts.model.Pharmacien;
-import pharmalink.app.domain.accounts.model.StatutAssistant;
-import pharmalink.app.domain.accounts.model.Utilisateur;
+import pharmalink.app.domain.comptes.model.Admin;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.EmployePharmacie;
+import pharmalink.app.domain.comptes.model.Patient;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.model.StatutAssistant;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.adminUsers.dto.AdminUserDetailResponse;
 import pharmalink.app.features.adminUsers.dto.AdminUserPharmacyOptionResponse;

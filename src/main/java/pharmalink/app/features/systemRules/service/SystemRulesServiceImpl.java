@@ -6,7 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
-import pharmalink.app.domain.accounts.repository.AdminRepository;
+import pharmalink.app.domain.comptes.repository.AdminRepository;
 import pharmalink.app.domain.systemRules.model.RegleSysteme;
 import pharmalink.app.domain.systemRules.repository.RegleSystemeRepository;
 import pharmalink.app.features.systemRules.dto.SystemRulesRequest;

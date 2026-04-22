@@ -9,7 +9,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.medicaments.model.Medicament;
-import pharmalink.app.domain.medicaments.model.FormeMedicament;
+import pharmalink.app.domain.medicaments.model.FormeGalenique;
 import pharmalink.app.domain.medicaments.model.StockMedicamentPharmacie;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
 import pharmalink.app.domain.medicaments.repository.StockMedicamentPharmacieRepository;
@@ -129,14 +129,14 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
         }
 
         List<Medicament> medications = List.of(
-                buildMedicament("Doliprane", "Paracetamol", FormeMedicament.COMPRIME, "1000", "mg", false),
-                buildMedicament("Paracetamol Generic", "Paracetamol", FormeMedicament.COMPRIME, "500", "mg", true),
-                buildMedicament("Amoxicilline Biogaran", "Amoxicilline", FormeMedicament.GELULE, "500", "mg", false),
-                buildMedicament("IbuSirop", "Ibuprofene", FormeMedicament.SIROP, "100", "mg/ml", false),
-                buildMedicament("Ceftriaxone Injectable", "Ceftriaxone", FormeMedicament.INJECTABLE, "1", "g", false),
-                buildMedicament("Ketoprofene Gel", "Ketoprofene", FormeMedicament.POMMADE, "2.5", "%", false),
-                buildMedicament("Glycerine Suppo", "Glycerine", FormeMedicament.SUPPOSITOIRE, "2", "g", false),
-                buildMedicament("Smecta Poudre", "Diosmectite", FormeMedicament.POUDRE, "3", "g", false)
+                buildMedicament("Doliprane", "Paracetamol", FormeGalenique.COMPRIME, "1000", "mg"),
+                buildMedicament("Paracetamol Generic", "Paracetamol", FormeGalenique.COMPRIME, "500", "mg"),
+                buildMedicament("Amoxicilline Biogaran", "Amoxicilline", FormeGalenique.GELULE, "500", "mg"),
+                buildMedicament("IbuSirop", "Ibuprofene", FormeGalenique.SIROP, "100", "mg/ml"),
+                buildMedicament("Ceftriaxone Injectable", "Ceftriaxone", FormeGalenique.INJECTABLE, "1", "g"),
+                buildMedicament("Ketoprofene Gel", "Ketoprofene", FormeGalenique.POMMADE, "2.5", "%"),
+                buildMedicament("Glycerine Suppo", "Glycerine", FormeGalenique.SUPPOSITOIRE, "2", "g"),
+                buildMedicament("Smecta Poudre", "Diosmectite", FormeGalenique.POUDRE, "3", "g")
         );
 
         List<Medicament> savedMedicaments = medicationRepository.saveAll(medications);
@@ -189,18 +189,16 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
     private Medicament buildMedicament(
             String name,
             String dci,
-            FormeMedicament form,
+            FormeGalenique form,
             String dosageAmount,
-            String dosageUnit,
-            boolean genericMedicament
+            String dosageUnit
     ) {
         Medicament medication = new Medicament();
-        medication.setName(name);
+        medication.setNomCommercial(name);
         medication.setDci(dci);
-        medication.setForm(form);
-        medication.setDosageAmount(dosageAmount);
-        medication.setDosageUnit(dosageUnit);
-        medication.setGenericMedicament(genericMedicament);
+        medication.setForme(form);
+        medication.setDosage(dosageAmount);
+        medication.setUniteDosage(dosageUnit);
         return medication;
     }
 

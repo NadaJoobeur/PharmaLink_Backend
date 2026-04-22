@@ -148,12 +148,14 @@ public class StockServiceImpl implements StockService {
             String laboratoire
     ) {
         return medicamentRepository.findExistingMedicament(
-                        normalize(nomCommercial),
-                        normalize(dci),
-                        normalize(dosage),
-                        forme,
-                        normalize(laboratoire)
-                )
+                normalize(nomCommercial),
+                normalize(dci),
+                normalize(dosage),
+                null,
+                forme,
+                normalize(laboratoire)
+        )
+
                 .orElseGet(() -> createMedicament(
                         normalize(nomCommercial),
                         normalize(dci),

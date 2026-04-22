@@ -18,7 +18,7 @@ public class ReservationMapper {
         List<LigneReservationResponse> items = reservation.getItems().stream()
                 .map(item -> LigneReservationResponse.builder()
                         .medicationId(item.getMedicament().getId())
-                        .medicationName(item.getMedicament().getName())
+                        .medicationName(item.getMedicament().getNomCommercial())
                         .quantity(item.getQuantity())
                         .build())
                 .toList();

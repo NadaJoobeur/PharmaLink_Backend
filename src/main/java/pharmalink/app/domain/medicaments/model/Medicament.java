@@ -55,8 +55,8 @@ public class Medicament {
     @Column(nullable = false)
     private FormeGalenique forme;
 
-    // A garder ici tant que le reste du backend le lit depuis Medicament.
-    @Column(nullable = false)
+    // Nullable during the merge transition because demo seed data does not always provide it.
+    @Column
     private String laboratoire;
 
     @OneToMany(mappedBy = "medicament")

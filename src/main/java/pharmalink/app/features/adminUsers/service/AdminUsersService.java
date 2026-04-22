@@ -1,7 +1,7 @@
 package pharmalink.app.features.adminUsers.service;
 
-import pharmalink.app.domain.accounts.model.Role;
-import pharmalink.app.domain.accounts.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.Role;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 import pharmalink.app.features.adminUsers.dto.AdminUserCreationResponse;
 import pharmalink.app.features.adminUsers.dto.AdminUserDetailResponse;
 import pharmalink.app.features.adminUsers.dto.AdminUserPharmacyOptionResponse;

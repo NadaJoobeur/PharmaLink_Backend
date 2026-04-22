@@ -4,12 +4,12 @@ import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 
 import lombok.RequiredArgsConstructor;
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
-import pharmalink.app.domain.accounts.model.Pharmacien;
-import pharmalink.app.domain.accounts.repository.AdminRepository;
-import pharmalink.app.domain.accounts.repository.AssistantRepository;
-import pharmalink.app.domain.accounts.repository.PharmacienRepository;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.repository.AdminRepository;
+import pharmalink.app.domain.comptes.repository.AssistantRepository;
+import pharmalink.app.domain.comptes.repository.PharmacienRepository;
 
 // Service d autorisation metier verifiant l acces a une pharmacie et a ses features.
 @Service

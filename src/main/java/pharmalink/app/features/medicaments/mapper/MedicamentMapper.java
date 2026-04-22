@@ -10,17 +10,15 @@ public class MedicamentMapper {
 
 // Converts one medication entity into search response payload.
     public RechercheMedicamentResponse toSearchResponse(Medicament medication) {
-        Long genericOfId = medication.getGenericOf() == null ? null : medication.getGenericOf().getId();
-
         return RechercheMedicamentResponse.builder()
                 .id(medication.getId())
-                .name(medication.getName())
+                .name(medication.getNomCommercial())
                 .dci(medication.getDci())
-                .form(medication.getForm().name())
-                .dosageAmount(medication.getDosageAmount())
-                .dosageUnit(medication.getDosageUnit())
-                .genericMedicament(medication.getGenericMedicament())
-                .genericOfId(genericOfId)
+                .form(medication.getForme().name())
+                .dosageAmount(medication.getDosage())
+                .dosageUnit(medication.getUniteDosage())
+                .genericMedicament(null)
+                .genericOfId(null)
                 .build();
     }
 }

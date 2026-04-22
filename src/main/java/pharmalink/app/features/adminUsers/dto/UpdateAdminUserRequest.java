@@ -3,8 +3,8 @@ package pharmalink.app.features.adminUsers.dto;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
-import pharmalink.app.domain.accounts.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 
 import java.util.Set;
 

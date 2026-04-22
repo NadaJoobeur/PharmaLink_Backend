@@ -4,8 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.ResourceNotFoundException;
-import pharmalink.app.domain.accounts.model.Patient;
-import pharmalink.app.domain.accounts.repository.PatientRepository;
+import pharmalink.app.domain.comptes.model.Patient;
+import pharmalink.app.domain.comptes.repository.PatientRepository;
 import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.patientProfile.dto.UpdatePatientLocationRequest;
 

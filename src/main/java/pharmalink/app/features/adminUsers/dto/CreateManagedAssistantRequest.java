@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
 
 import java.util.Set;
 

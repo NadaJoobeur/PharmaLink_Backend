@@ -1,7 +1,7 @@
 package pharmalink.app.features.myProfile.mapper;
 
 import org.springframework.stereotype.Component;
-import pharmalink.app.domain.accounts.model.Utilisateur;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.features.myProfile.dto.MyProfileResponse;
 import pharmalink.app.features.myProfile.dto.UpdateMyProfileRequest;
 

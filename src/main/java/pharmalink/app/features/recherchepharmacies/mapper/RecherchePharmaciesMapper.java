@@ -29,7 +29,7 @@ public class RecherchePharmaciesMapper {
         List<DisponibiliteMedicamentPharmacieResponse> medications = stocks.stream()
                 .map(stock -> DisponibiliteMedicamentPharmacieResponse.builder()
                         .medicationId(stock.getMedicament().getId())
-                        .medicationName(stock.getMedicament().getName())
+                        .medicationName(stock.getMedicament().getNomCommercial())
                         .stock(stock.getAvailableQuantity())
                         .available(stock.getAvailableQuantity() != null && stock.getAvailableQuantity() > 0)
                         .build())

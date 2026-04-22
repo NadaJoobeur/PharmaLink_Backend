@@ -93,12 +93,16 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
             for (Medicament candidate : candidates) {
                 MedicamentExtrait extractedMedicament = new MedicamentExtrait();
                 extractedMedicament.setMedicament(candidate);
-                extractedMedicament.setDetectedName(candidate.getName());
-                extractedMedicament.setDetectedDosage(candidate.getDosageAmount());
+                extractedMedicament.setDetectedName(candidate.getNomCommercial());
+                extractedMedicament.setDetectedDosage(
+                        candidate.getUniteDosage() == null || candidate.getUniteDosage().isBlank()
+                                ? candidate.getDosage()
+                                : candidate.getDosage() + " " + candidate.getUniteDosage()
+                );
                 extractedMedicament.setConfidence(0.85D);
                 ordonnance.addMedicamentExtrait(extractedMedicament);
 
-                extractedText.append(candidate.getName()).append("; ");
+                extractedText.append(candidate.getNomCommercial()).append("; ");
             }
 
             ordonnance.setExtractedText(extractedText.toString());

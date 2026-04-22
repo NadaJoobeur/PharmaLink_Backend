@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 
 import lombok.Builder;
 import lombok.Getter;
-import pharmalink.app.domain.accounts.model.Role;
-import pharmalink.app.domain.accounts.model.StatutAssistant;
-import pharmalink.app.domain.accounts.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.Role;
+import pharmalink.app.domain.comptes.model.StatutAssistant;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 
 @Getter
 @Builder

@@ -1,7 +1,7 @@
 package pharmalink.app.features.myProfile.dto;
 
 import lombok.Builder;
-import pharmalink.app.domain.accounts.model.Role;
+import pharmalink.app.domain.comptes.model.Role;
 
 // Transporte les informations personnelles de l utilisateur connecte.
 @Builder
