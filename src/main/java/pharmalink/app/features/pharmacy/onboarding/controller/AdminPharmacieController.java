@@ -10,37 +10,35 @@ import org.springframework.web.bind.annotation.*;
 
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieResponse;
 import pharmalink.app.features.pharmacy.onboarding.dto.RefusRequest;
+import pharmalink.app.features.pharmacy.onboarding.dto.UpdatePharmacyStatusRequest;
 import pharmalink.app.features.pharmacy.onboarding.service.AdminPharmacieService;
 import pharmalink.app.features.pharmacy.onboarding.service.PharmacieDocumentContent;
 
 import java.util.List;
 
+// Expose les endpoints admin pour piloter l'onboarding et le statut des pharmacies.
 @RestController
 @RequestMapping("/api/admin/pharmacies")
 @RequiredArgsConstructor
 @PreAuthorize("hasRole('ADMIN')")
-// Expose les endpoints admin pour piloter l'onboarding des pharmacies.
 public class AdminPharmacieController {
 
     private final AdminPharmacieService adminPharmacieService;
 
-    // Cette mÃ©thode retourne toutes les pharmacies pour l'Ã©cran d'administration.
+    // Retourne la liste complete des pharmacies a examiner cote admin.
     @GetMapping
-// Retourne la liste complete des pharmacies a examiner cote admin.
     public ResponseEntity<List<PharmacieResponse>> getAllPharmacies() {
         return ResponseEntity.ok(adminPharmacieService.getAllPharmacies());
     }
 
-    // Cette mÃ©thode retourne le dÃ©tail d'une pharmacie par son identifiant.
+    // Retourne le detail d'une pharmacie demandee par son identifiant.
     @GetMapping("/{id}")
-// Retourne le detail d'une pharmacie demandee par son identifiant.
     public ResponseEntity<PharmacieResponse> getPharmacyById(@PathVariable Long id) {
         return ResponseEntity.ok(adminPharmacieService.getPharmacyById(id));
     }
 
-    // Cette mÃ©thode retourne un document justificatif Ã  afficher cÃ´tÃ© admin.
+    // Retourne un document justificatif a afficher ou telecharger cote admin.
     @GetMapping("/{id}/documents/{type}")
-// Retourne un document justificatif a afficher ou telecharger cote admin.
     public ResponseEntity<Resource> getPharmacyDocument(
             @PathVariable Long id,
             @PathVariable String type
@@ -56,21 +54,29 @@ public class AdminPharmacieController {
                 .body(documentContent.resource());
     }
 
-    // Cette mÃ©thode valide une pharmacie et dÃ©clenche l'envoi du lien d'activation.
+    // Valide une pharmacie en attente et declenche l'envoi du lien d'activation.
     @PutMapping("/{id}/valider")
-// Valide une pharmacie en attente et declenche l'envoi du lien d'activation.
     public ResponseEntity<PharmacieResponse> validatePharmacy(@PathVariable Long id) {
         return ResponseEntity.ok(adminPharmacieService.validatePharmacy(id));
     }
 
-    // Cette mÃ©thode refuse une pharmacie en utilisant le motif envoyÃ© par l'admin.
+    // Refuse une pharmacie en attente avec le motif fourni par l'administrateur.
     @PutMapping("/{id}/refuser")
-// Refuse une pharmacie en attente avec le motif fourni par l'administrateur.
     public ResponseEntity<PharmacieResponse> rejectPharmacy(
             @PathVariable Long id,
             @Valid @RequestBody RefusRequest request
     ) {
         return ResponseEntity.ok(adminPharmacieService.rejectPharmacy(id, request.getMotif()));
     }
-}
 
+    // Met a jour le statut admin d une pharmacie active ou suspendue.
+    @PutMapping("/{id}/status")
+    public ResponseEntity<PharmacieResponse> updatePharmacyStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdatePharmacyStatusRequest request
+    ) {
+        return ResponseEntity.ok(
+                adminPharmacieService.updatePharmacyStatus(id, request.statut())
+        );
+    }
+}

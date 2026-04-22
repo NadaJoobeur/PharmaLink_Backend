@@ -1,9 +1,9 @@
-package pharmalink.app.features.staffProfile.dto;
+package pharmalink.app.features.myProfile.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-// DTO de requete utilise pour modifier les informations personnelles du staff connecte.
-public record UpdateStaffProfileRequest(
+// Transporte les champs personnels modifiables du profil utilisateur.
+public record UpdateMyProfileRequest(
 
         @NotBlank(message = "Le nom est obligatoire")
         String nom,

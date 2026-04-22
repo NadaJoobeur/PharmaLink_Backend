@@ -1,9 +1,9 @@
-package pharmalink.app.features.staffProfile.dto;
+package pharmalink.app.features.myProfile.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
-// DTO de requete utilise pour changer le mot de passe du staff connecte.
-public record ChangePasswordRequest(
+// Transporte les donnees necessaires au changement de mot de passe utilisateur.
+public record ChangeMyPasswordRequest(
 
         @NotBlank(message = "Le mot de passe actuel est obligatoire")
         String currentPassword,

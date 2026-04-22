@@ -1,11 +1,11 @@
-package pharmalink.app.features.staffProfile.dto;
+package pharmalink.app.features.myProfile.dto;
 
 import lombok.Builder;
 import pharmalink.app.domain.accounts.model.Role;
 
-// DTO de reponse contenant les informations personnelles du membre du staff connecte.
+// Transporte les informations personnelles de l utilisateur connecte.
 @Builder
-public record staffProfileResponse(
+public record MyProfileResponse(
         Long id,
         String nom,
         String prenom,

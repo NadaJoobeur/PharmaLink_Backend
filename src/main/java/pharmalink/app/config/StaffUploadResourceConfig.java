@@ -8,20 +8,25 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-// Expose les photos staff stockees localement via une URL statique dediee.
+// Expose les photos de profil stockees localement via des URLs statiques dediees.
 @Configuration
 public class StaffUploadResourceConfig implements WebMvcConfigurer {
 
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
 
-    // Associe l URL publique des photos staff au dossier local de stockage.
+    // Associe les URLs publiques des photos de profil aux dossiers locaux de stockage.
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path staffStoragePath = Paths.get(uploadDir, "staff").toAbsolutePath().normalize();
-        String resourceLocation = staffStoragePath.toUri().toString();
+        Path usersStoragePath = Paths.get(uploadDir, "users").toAbsolutePath().normalize();
+        String staffResourceLocation = staffStoragePath.toUri().toString();
+        String usersResourceLocation = usersStoragePath.toUri().toString();
 
         registry.addResourceHandler("/uploads/staff/**")
-                .addResourceLocations(resourceLocation);
+                .addResourceLocations(staffResourceLocation);
+
+        registry.addResourceHandler("/uploads/users/**")
+                .addResourceLocations(usersResourceLocation);
     }
 }
