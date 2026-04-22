@@ -21,7 +21,6 @@ public class CreerReclamationRequest {
     @Email(message = "senderEmail must be valid")
     private String senderEmail;
 
-    @NotBlank(message = "pharmacyName is required")
     private String pharmacyName;
 
     @NotBlank(message = "claimType is required")

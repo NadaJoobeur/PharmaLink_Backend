@@ -1,35 +1,53 @@
 package pharmalink.app.domain.medicaments.repository;
 
+import java.util.Locale;
 import java.util.List;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.domain.Specification;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.model.FormeMedicament;
 
 @Repository
 // Provides data access operations for medications.
-public interface MedicamentRepository extends JpaRepository<Medicament, Long> {
+public interface MedicamentRepository extends JpaRepository<Medicament, Long>, JpaSpecificationExecutor<Medicament> {
 
-    @Query("""
-            SELECT m
-            FROM Medicament m
-            WHERE (:query IS NULL
-                    OR LOWER(m.name) LIKE LOWER(CONCAT('%', :query, '%'))
-                    OR LOWER(COALESCE(m.dci, '')) LIKE LOWER(CONCAT('%', :query, '%')))
-              AND (:form IS NULL OR m.form = :form)
-              AND (:dosageAmount IS NULL OR LOWER(COALESCE(m.dosageAmount, '')) = LOWER(:dosageAmount))
-              AND (:dosageUnit IS NULL OR LOWER(m.dosageUnit) = LOWER(:dosageUnit))
-            ORDER BY m.name ASC
-            """)
 // Searches medications according to patient search filters.
-    List<Medicament> search(
-            @Param("query") String query,
-            @Param("form") FormeMedicament form,
-            @Param("dosageAmount") String dosageAmount,
-            @Param("dosageUnit") String dosageUnit
-    );
+        default List<Medicament> search(String query, FormeMedicament form, String dosageAmount, String dosageUnit) {
+                Specification<Medicament> specification = Specification.where(null);
+
+                if (query != null) {
+                        String loweredQuery = '%' + query.toLowerCase(Locale.ROOT) + '%';
+                        specification = specification.and((root, ignored, builder) -> builder.or(
+                                        builder.like(builder.lower(root.get("name")), loweredQuery),
+                                        builder.like(builder.lower(builder.coalesce(root.get("dci"), "")), loweredQuery)
+                        ));
+                }
+
+                if (form != null) {
+                        specification = specification.and((root, ignored, builder) -> builder.equal(root.get("form"), form));
+                }
+
+                if (dosageAmount != null) {
+                        String loweredDosageAmount = dosageAmount.toLowerCase(Locale.ROOT);
+                        specification = specification.and((root, ignored, builder) -> builder.equal(
+                                        builder.lower(builder.coalesce(root.get("dosageAmount"), "")),
+                                        loweredDosageAmount
+                        ));
+                }
+
+                if (dosageUnit != null) {
+                        String loweredDosageUnit = dosageUnit.toLowerCase(Locale.ROOT);
+                        specification = specification.and((root, ignored, builder) -> builder.equal(
+                                        builder.lower(root.get("dosageUnit")),
+                                        loweredDosageUnit
+                        ));
+                }
+
+                return findAll(specification, Sort.by(Sort.Direction.ASC, "name"));
+        }
 }
 
 

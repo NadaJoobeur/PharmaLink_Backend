@@ -12,7 +12,7 @@ import pharmalink.app.features.medicaments.mapper.MedicamentMapper;
 
 @Service
 @RequiredArgsConstructor
-// Implements patient medication search business logic.
+// Implements shared medication search business logic.
 public class RechercheMedicamentServiceImpl implements RechercheMedicamentService {
 
     private final MedicamentRepository medicationRepository;

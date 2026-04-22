@@ -66,6 +66,8 @@ public class SecurityConfig {
                 .requestMatchers("/api/pharmacien/**").hasRole("PHARMACIEN")
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
                 .requestMatchers("/api/assistant/**").hasRole("ASSISTANT")
+                .requestMatchers("/api/medications/**", "/api/reservations/**", "/api/notifications/**")
+                    .hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
                 .requestMatchers("/api/reclamations/**").hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
 
                 // Tout le reste â†’ authentifiÃ©

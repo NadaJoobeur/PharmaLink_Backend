@@ -11,6 +11,7 @@ import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.domain.comptes.model.Patient;
 import pharmalink.app.domain.comptes.repository.PatientRepository;
 import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
+import pharmalink.app.features.profil.dto.MettreAJourPositionPatientRequest;
 import pharmalink.app.features.profil.dto.ProfilPatientResponse;
 import pharmalink.app.features.profil.dto.MettreAJourProfilPatientRequest;
 import pharmalink.app.features.profil.mapper.ProfilPatientMapper;
@@ -61,6 +62,21 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         return profileMapper.toResponse(updatedPatient);
     }
 
+    @Override
+    @Transactional
+// Updates persisted patient coordinates used for pharmacy search.
+    public ProfilPatientResponse updateLocation(MettreAJourPositionPatientRequest request) {
+        Patient patient = currentPatientProvider.getAuthenticatedPatient();
+
+        validateCoordinates(request.getLatitude(), request.getLongitude());
+
+        patient.setLatitude(request.getLatitude());
+        patient.setLongitude(request.getLongitude());
+
+        Patient updatedPatient = patientRepository.save(patient);
+        return profileMapper.toResponse(updatedPatient);
+    }
+
 // Parses ISO date string from request contract.
     private LocalDate parseBirthDate(String birthDate) {
         try {
@@ -97,6 +113,21 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         }
 
         patient.setPassword(passwordEncoder.encode(request.getNewPassword()));
+    }
+
+// Validates latitude/longitude boundaries.
+    private void validateCoordinates(Double latitude, Double longitude) {
+        if (latitude == null || longitude == null) {
+            throw new BadRequestException("latitude and longitude are required");
+        }
+
+        if (latitude < -90 || latitude > 90) {
+            throw new BadRequestException("latitude must be between -90 and 90");
+        }
+
+        if (longitude < -180 || longitude > 180) {
+            throw new BadRequestException("longitude must be between -180 and 180");
+        }
     }
 
 // Checks if a string contains at least one non-whitespace character.

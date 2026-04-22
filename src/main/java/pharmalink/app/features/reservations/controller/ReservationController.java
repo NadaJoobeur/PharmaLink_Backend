@@ -18,15 +18,15 @@ import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequ
 import pharmalink.app.features.reservations.service.ReservationService;
 
 @RestController
-@RequestMapping("/api/patient/reservations")
+@RequestMapping("/api/reservations")
 @RequiredArgsConstructor
-// Exposes patient reservation API endpoints.
-public class PatientReservationController {
+// Exposes shared reservation API endpoints.
+public class ReservationController {
 
     private final ReservationService reservationService;
 
     @PostMapping
-// Creates a reservation for the authenticated patient.
+// Creates a reservation for authenticated users authorized to create.
     public ResponseEntity<ReservationResponse> createReservation(
             @Valid @RequestBody CreerReservationRequest request
     ) {
@@ -35,19 +35,19 @@ public class PatientReservationController {
     }
 
     @GetMapping
-// Returns all reservations of the authenticated patient.
+// Returns reservations visible to authenticated user scope.
     public ResponseEntity<List<ReservationResponse>> getReservations() {
         return ResponseEntity.ok(reservationService.getReservations());
     }
 
     @GetMapping("/{reservationId}")
-// Returns one reservation by identifier for the authenticated patient.
+// Returns one reservation by identifier when accessible to user scope.
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable String reservationId) {
         return ResponseEntity.ok(reservationService.getReservationById(reservationId));
     }
 
     @PatchMapping("/{reservationId}/status")
-// Updates reservation status for the authenticated patient.
+// Updates reservation status when authorized by role and ownership scope.
     public ResponseEntity<ReservationResponse> updateStatutReservation(
             @PathVariable String reservationId,
             @Valid @RequestBody MettreAJourStatutReservationRequest request
@@ -56,5 +56,3 @@ public class PatientReservationController {
         return ResponseEntity.ok(response);
     }
 }
-
-

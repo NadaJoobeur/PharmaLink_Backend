@@ -18,7 +18,9 @@ public class ReservationResponse {
     private Long ordonnanceId;
     private String ordonnanceImageUrl;
     private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
     private LocalDateTime expiresAt;
+    private List<ReservationStatusHistoryEntryResponse> statusHistory;
     private List<LigneReservationResponse> medications;
 }
 

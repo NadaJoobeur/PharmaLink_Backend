@@ -17,6 +17,7 @@ public class RecherchePharmaciesResponse {
     private Double latitude;
     private Double longitude;
     private Boolean open;
+    private String hours;
     private Double distanceKm;
     private List<DisponibiliteMedicamentPharmacieResponse> medications;
 }

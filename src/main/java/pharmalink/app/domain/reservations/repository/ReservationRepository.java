@@ -40,6 +40,35 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("reservationId") Long reservationId,
             @Param("patientId") Long patientId
     );
+
+        @Query("""
+          SELECT DISTINCT r
+          FROM Reservation r
+          LEFT JOIN FETCH r.items i
+          LEFT JOIN FETCH i.medicament
+          LEFT JOIN FETCH r.pharmacie
+          LEFT JOIN FETCH r.ordonnance
+          WHERE r.pharmacie.id = :pharmacieId
+          ORDER BY r.createdAt DESC
+          """)
+    // Loads all reservations of one pharmacy with nested item details.
+        List<Reservation> findAllByPharmacieIdWithDetails(@Param("pharmacieId") Long pharmacieId);
+
+        @Query("""
+          SELECT DISTINCT r
+          FROM Reservation r
+          LEFT JOIN FETCH r.items i
+          LEFT JOIN FETCH i.medicament
+          LEFT JOIN FETCH r.pharmacie
+          LEFT JOIN FETCH r.ordonnance
+          WHERE r.id = :reservationId
+            AND r.pharmacie.id = :pharmacieId
+          """)
+    // Loads one reservation by pharmacy and reservation identifiers.
+        Optional<Reservation> findByIdAndPharmacieIdWithDetails(
+          @Param("reservationId") Long reservationId,
+          @Param("pharmacieId") Long pharmacieId
+        );
 }
 
 

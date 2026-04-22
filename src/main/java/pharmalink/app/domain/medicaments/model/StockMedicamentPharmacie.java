@@ -17,7 +17,7 @@ import lombok.Setter;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 
 @Entity
-@Table(name = "pharmacy_medication_stocks")
+@Table(name = "stocks_medicaments_pharmacie")
 @Getter
 @Setter
 @NoArgsConstructor

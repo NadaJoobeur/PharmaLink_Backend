@@ -4,7 +4,7 @@ import java.util.List;
 import pharmalink.app.domain.medicaments.model.FormeMedicament;
 import pharmalink.app.features.medicaments.dto.RechercheMedicamentResponse;
 
-// Declares medication search operations exposed to patient controllers.
+// Declares medication search operations exposed to shared controllers.
 public interface RechercheMedicamentService {
 
     /**

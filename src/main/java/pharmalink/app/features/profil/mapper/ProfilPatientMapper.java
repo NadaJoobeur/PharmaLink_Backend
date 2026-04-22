@@ -24,6 +24,8 @@ public class ProfilPatientMapper {
                 .address(patient.getAddress())
                 .city(patient.getCity())
                 .postalCode(patient.getPostalCode())
+            .latitude(patient.getLatitude())
+            .longitude(patient.getLongitude())
                 .build();
     }
 }

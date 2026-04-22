@@ -37,7 +37,7 @@ public class Reclamation {
     @Column(nullable = false)
     private String senderEmail;
 
-    @Column(nullable = false)
+    @Column(nullable=true)
     private String pharmacyName;
 
     @Enumerated(EnumType.STRING)

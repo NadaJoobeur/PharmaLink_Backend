@@ -1,5 +1,6 @@
 package pharmalink.app.features.reservations.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -18,6 +19,7 @@ public class CreerReservationRequest {
 
     @Valid
     @NotEmpty(message = "medications must contain at least one item")
+    @JsonAlias("medicaments")
     @JsonProperty("medications")
     private List<CreerReservationMedicamentRequest> medicaments;
 

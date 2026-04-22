@@ -12,10 +12,10 @@ import pharmalink.app.features.medicaments.dto.RechercheMedicamentResponse;
 import pharmalink.app.features.medicaments.service.RechercheMedicamentService;
 
 @RestController
-@RequestMapping("/api/patient/medications")
+@RequestMapping("/api/medications")
 @RequiredArgsConstructor
-// Exposes patient medication search API endpoints.
-public class PatientMedicamentController {
+// Exposes shared medication search API endpoints.
+public class MedicationController {
 
     private final RechercheMedicamentService medicationSearchService;
 
@@ -37,5 +37,3 @@ public class PatientMedicamentController {
         return ResponseEntity.ok(response);
     }
 }
-
-

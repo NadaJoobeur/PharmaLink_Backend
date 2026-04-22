@@ -8,28 +8,26 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import pharmalink.app.features.notifications.dto.NotificationPatientResponse;
-import pharmalink.app.features.notifications.service.NotificationPatientService;
+import pharmalink.app.features.notifications.dto.NotificationResponse;
+import pharmalink.app.features.notifications.service.NotificationService;
 
 @RestController
-@RequestMapping("/api/patient/notifications")
+@RequestMapping("/api/notifications")
 @RequiredArgsConstructor
-// Exposes patient notification APIs.
-public class NotificationPatientController {
+// Exposes shared notification APIs.
+public class NotificationController {
 
-    private final NotificationPatientService notificationService;
+    private final NotificationService notificationService;
 
     @GetMapping
-// Returns notifications for the current patient.
-    public ResponseEntity<List<NotificationPatientResponse>> getNotifications() {
+// Returns notifications visible to the current authenticated user.
+    public ResponseEntity<List<NotificationResponse>> getNotifications() {
         return ResponseEntity.ok(notificationService.getNotifications());
     }
 
     @PatchMapping("/{id}/read")
-// Marks one patient notification as read.
-    public ResponseEntity<NotificationPatientResponse> markAsRead(@PathVariable String id) {
+// Marks one notification as read.
+    public ResponseEntity<NotificationResponse> markAsRead(@PathVariable String id) {
         return ResponseEntity.ok(notificationService.markAsRead(id));
     }
 }
-
-

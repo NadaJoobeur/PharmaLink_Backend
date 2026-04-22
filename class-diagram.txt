@@ -1,0 +1,64 @@
+**High-level overview**  
+This UML models a pharmacy/reservation system. An abstract `Utilisateur` is the root user type; concrete users are `Patient`, pharmacy employees (`EmployePharmacie`) and `Admin`. Pharmacies (`Pharmacie`) hold `Stock` records that reference `Medicament` entities. Patients create `Reservation`s composed of `LigneReservation` items and may upload an `Ordonance` (prescription) that contains `MedicamentExtrait` entries. Notifications, complaints (`Reclamation`) and system rules (`ReglesSysteme`) support the workflows.
+
+**Entities (classes)**  
+- **Class:** `Utilisateur` (abstract) — Common user fields: `id: Long`, `username`, `motDePasse` (password), `nom`, `prenom`, `email`, `telephone`, `dateInscription: DateTime`, `statutUtilisateur: StatutUtilisateur`, `role: Role`, `createdByAdmin: Boolean`. Typical actions: `seConnecter()`, `seDeconnecter()`, `modifierProfil()`, `changerMotDePasse()`.  
+- **Class:** `Patient` — Extends `Utilisateur`; adds `adresse: String`, `latitude: Double`, `longitude: Double`. Patient actions: `scannerOrdonnance()`, `rechercherMedicament()`, `reserverMedicament()`, `consulterHistorique()`.  
+- **Class:** `EmployePharmacie` (abstract) — Extends `Utilisateur`; adds `dateEmbauche: DateTime`. Employee actions: `consulterReservations()`, `accepterReservation()`, `refuserReservation()`, `consulterNotifications()`.  
+- **Class:** `Pharmacien` — Extends `EmployePharmacie`; adds `numeroLicence: String` and operations like `genererInformationsPharmacie()`, `genererAssistants()`.  
+- **Class:** `Assistant` — Extends `EmployePharmacie`; has an employee identifier (e.g., `idEmploye`).  
+- **Class:** `Admin` — Administrative user (special privileges): `validerPharmacie()`, `genererComptesPharmaciens()`, `genererComptesPatients()`, `consulterDashboard()`.  
+- **Class:** `Pharmacie` — Pharmacy entity with address and contact: `id: Long`, `nom`, `numeroBatiment`, `rue`, `ville`, `pays`, `latitude`, `longitude`, `telephone`, `horaires`, flags like `estOuverte`, `estValide`. Operations: `modifierInfos()`, `changerStatutOuverture()`, `calculerDistance(lat, long)`.  
+- **Class:** `Stock` — A pharmacy’s stock row: `id: Long`, `quantite: Integer`, `prixVente: Double`, `seuilAlerte: Integer`, `dateMAJ: DateTime` (and possibly expiration). Operations: `mettreAjourQuantite()`, `verifierDisponibilite()`, `modifierPrix()`, `ajouterMedicament()`, `supprimerMedicament()`.  
+- **Class:** `Medicament` — Drug/product: `id: Long`, `nomCommercial`, `dosage`, `forme: FormeMedicament`, `laboratoire`, etc. Behaviors: `rechercherParNom()`, `suggérerGeneriques()`, validation helpers.  
+- **Class:** `Reservation` — A patient order: `id: Long`, `dateCreation`, `dateConfirmation`, `delaiExpirationMinutes`, `statut: StatutReservation`, `commentaire`. Actions: `confirmer()`, `refuser()`, `annuler()`, etc.  
+- **Class:** `LigneReservation` — Line item inside a reservation: `id: Long`, `quantite: Integer` (and reference to the stocked `Medicament`/`Stock`).  
+- **Class:** `Ordonance` (prescription) — Uploaded prescription image: `id: Long`, `imageUrl`, `dateUpload`, `statut: StatutOrdonnance`. Methods include OCR/extraction: `extraireTexte()`.  
+- **Class:** `MedicamentExtrait` — Single medicine detected inside an `Ordonance`: `id: Long`, `nomDetecte`, `dosageDetecte`, `confiance: Float`, `estValide: Boolean`.  
+- **Class:** `Notification` — Messages to users: `id: Long`, `titre`, `message`, `dateEnvoi`, `estLue: Boolean`; methods `envoyer()`, `marquerCommeLue()`.  
+- **Class:** `Reclamation` — Complaint: `idReclamation`, `typeProbleme`, `contenuReclamation`, `pathCaptureProbleme` (screenshot/photo).  
+- **Class:** `ReglesSysteme` — Global settings: `minRayonKm`, `maxRayonKm`, `limiteResultatsPharmacies` (used for search and result limits).
+
+**Enumerations**  
+- **Enum:** `Role` — `ADMIN`, `PHARMACIEN`, `ASSISTANT`, `PATIENT`.  
+- **Enum:** `StatutUtilisateur` — `ACTIF`, `INACTIF`, `SUSPENDU`.  
+- **Enum:** `FormeMedicament` — `COMPRIME`, `GELULE`, `POUDRE`, `SIROP`, `INJECTABLE`, `POMMADE`, `SUPPOSITOIRE`.  
+- **Enum:** `StatutReservation` — `EN_ATTENTE`, `CONFIRMEE`, `RECUPEREE`, `REFUSEE`, `ANNULEE`, `EXPIRÉE`.  
+- **Enum:** `StatutOrdonnance` — `UPLOADEE`, `EN_TRAITEMENT`, `TRAITEE`, `ERREUR`.
+
+**Key associations & cardinalities (as shown)**  
+- Inheritance: `Patient`, `EmployePharmacie`, `Admin` inherit from `Utilisateur`; `Pharmacien` and `Assistant` inherit from `EmployePharmacie`.  
+- `Pharmacie` — `Stock`: one pharmacy holds many stock records (1 → *).  
+- `Medicament` — `Stock`: one medicament can appear in many stock records (1 → *). A `Stock` row links one `Pharmacie` and one `Medicament`.  
+- `EmployePharmacie` — `Pharmacie`: many employees work for one pharmacy (many → 1).  
+- `Patient` — `Reservation`: a patient may have many reservations (1 → *).  
+- `Reservation` — `LigneReservation`: composition; a reservation contains one or more `LigneReservation` (1 → *).  
+- `Reservation` — `Ordonance`: optional association (a reservation may reference an uploaded prescription).  
+- `Ordonance` — `MedicamentExtrait`: an ordonnance contains one or more extracted medication records (1 → *).  
+- `Reservation` — `Notification`: a reservation can generate/send multiple notifications (1 → *).  
+- `Reclamation` is created by a `Patient` (1 patient → * reclamations).
+
+**Typical business flows (summary)**  
+- Patient searches nearby pharmacies (using `ReglesSysteme` limits), uploads/scans an `Ordonance` → system extracts `MedicamentExtrait` entries → the app creates `LigneReservation` items and a `Reservation`.  
+- Pharmacy employee (`Pharmacien` / `Assistant`) views `Reservation`s and either accepts or refuses; acceptance triggers notifications and reservation status changes.  
+- `Pharmacien` manages `Stock` (update quantities, prices), and can create assistants tied to the `Pharmacie`.  
+- `Admin` reviews and validates pharmacies (documents), generates accounts, and monitors via a dashboard.  
+- `Reclamation` lets patients report problems; `Notification` delivers messages to users about reservation status, validations, etc.
+
+
+
+
+Parameters to add to the class diagram:
+
+Core domain classes
+Patient: birthDate, city, postalCode
+Medicament: dci, generic (or estGenerique), genericOf (or self-reference to original medicament)
+Reservation: dateExpiration (recommended), statusHistory
+MedicamentExtrait: medicationId
+Notification: type
+Reclamation: createdAt, status, response, respondedAt
+API/DTO layer in UML
+Auth DTOs: rememberMe, token, tempToken, firstLogin, totpCode, totpSecret, otpauthUrl, confirmPassword, resetToken
+Search/availability DTOs: dosageAmount, dosageUnit, distance, distanceKm, available, stock
+Linking DTOs: pharmacyId, reservationId, hasOrdonnance
+Reclamation DTO fields: sourceRole, senderName, senderEmail, pharmacyName

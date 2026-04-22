@@ -18,7 +18,7 @@ import lombok.Setter;
 import pharmalink.app.domain.comptes.model.Patient;
 
 @Entity
-@Table(name = "patient_notifications")
+@Table(name = "notifications_patients")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -45,6 +45,9 @@ public class NotificationPatient {
 
     @Column(nullable = false)
     private Boolean read = false;
+
+    @Column(name = "reservation_id")
+    private Long reservationId;
 
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;

@@ -16,6 +16,8 @@ public class ProfilPatientResponse {
     private String address;
     private String city;
     private String postalCode;
+    private Double latitude;
+    private Double longitude;
 }
 
 

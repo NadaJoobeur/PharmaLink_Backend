@@ -19,7 +19,7 @@ public class ReclamationMapper {
                 .claimType(reclamation.getClaimType().toApiValue())
                 .customClaimType(reclamation.getCustomClaimType())
                 .message(reclamation.getMessage())
-                .status(reclamation.getStatus().name())
+                .status(reclamation.getStatus().toApiValue())
                 .response(reclamation.getResponse())
                 .respondedAt(reclamation.getRespondedAt())
                 .createdAt(reclamation.getCreatedAt())

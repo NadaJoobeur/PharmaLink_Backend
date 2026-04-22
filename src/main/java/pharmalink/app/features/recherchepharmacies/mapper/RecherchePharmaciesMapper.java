@@ -44,6 +44,7 @@ public class RecherchePharmaciesMapper {
                 .latitude(pharmacie.getLatitude())
                 .longitude(pharmacie.getLongitude())
                 .open(pharmacie.getEstOuvert())
+                .hours(pharmacie.getHoraires())
                 .distanceKm(distanceKm)
                 .medications(medications)
                 .build();

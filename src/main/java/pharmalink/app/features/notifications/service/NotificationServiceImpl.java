@@ -6,26 +6,30 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
+import pharmalink.app.common.exception.UnauthorizedException;
+import pharmalink.app.domain.comptes.model.Patient;
+import pharmalink.app.domain.comptes.model.Role;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.notifications.model.NotificationPatient;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
-import pharmalink.app.features.notifications.dto.NotificationPatientResponse;
-import pharmalink.app.features.notifications.mapper.NotificationPatientMapper;
-import pharmalink.app.features.shared.service.ProviderPatientConnecte;
+import pharmalink.app.features.notifications.dto.NotificationResponse;
+import pharmalink.app.features.notifications.mapper.NotificationMapper;
+import pharmalink.app.features.shared.service.ProviderUtilisateurConnecte;
 
 @Service
 @RequiredArgsConstructor
 // Implements notification retrieval and read-marking logic.
-public class NotificationPatientServiceImpl implements NotificationPatientService {
+public class NotificationServiceImpl implements NotificationService {
 
-    private final ProviderPatientConnecte currentPatientProvider;
+    private final ProviderUtilisateurConnecte currentUserProvider;
     private final NotificationPatientRepository notificationRepository;
-    private final NotificationPatientMapper notificationMapper;
+    private final NotificationMapper notificationMapper;
 
     @Override
     @Transactional(readOnly = true)
-// Lists notifications for the currently authenticated patient.
-    public List<NotificationPatientResponse> getNotifications() {
-        var patient = currentPatientProvider.getAuthenticatedPatient();
+// Lists notifications for authenticated patient accounts.
+    public List<NotificationResponse> getNotifications() {
+        Patient patient = requirePatient(currentUserProvider.getAuthenticatedUser());
 
         return notificationRepository.findByPatientIdOrderByCreatedAtDesc(patient.getId())
                 .stream()
@@ -36,8 +40,8 @@ public class NotificationPatientServiceImpl implements NotificationPatientServic
     @Override
     @Transactional
 // Marks a notification as read after ownership validation.
-    public NotificationPatientResponse markAsRead(String notificationId) {
-        var patient = currentPatientProvider.getAuthenticatedPatient();
+    public NotificationResponse markAsRead(String notificationId) {
+        Patient patient = requirePatient(currentUserProvider.getAuthenticatedUser());
         Long parsedId = parseIdentifier(notificationId, "id");
 
         NotificationPatient notification = notificationRepository
@@ -48,6 +52,14 @@ public class NotificationPatientServiceImpl implements NotificationPatientServic
 
         NotificationPatient savedNotification = notificationRepository.save(notification);
         return notificationMapper.toResponse(savedNotification);
+    }
+
+// Verifies user role and returns patient instance.
+    private Patient requirePatient(Utilisateur authenticatedUser) {
+        if (authenticatedUser.getRole() != Role.PATIENT || !(authenticatedUser instanceof Patient patient)) {
+            throw new UnauthorizedException("Only patients can access notifications.");
+        }
+        return patient;
     }
 
 // Parses one numeric identifier from a string path variable.
@@ -63,5 +75,3 @@ public class NotificationPatientServiceImpl implements NotificationPatientServic
         }
     }
 }
-
-

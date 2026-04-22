@@ -1,5 +1,6 @@
 package pharmalink.app.features.profil.service;
 
+import pharmalink.app.features.profil.dto.MettreAJourPositionPatientRequest;
 import pharmalink.app.features.profil.dto.ProfilPatientResponse;
 import pharmalink.app.features.profil.dto.MettreAJourProfilPatientRequest;
 
@@ -15,6 +16,11 @@ public interface ProfilPatientService {
      * Updates profile details for the authenticated patient.
      */
     ProfilPatientResponse updateProfile(MettreAJourProfilPatientRequest request);
+
+    /**
+     * Updates saved patient location coordinates.
+     */
+    ProfilPatientResponse updateLocation(MettreAJourPositionPatientRequest request);
 }
 
 

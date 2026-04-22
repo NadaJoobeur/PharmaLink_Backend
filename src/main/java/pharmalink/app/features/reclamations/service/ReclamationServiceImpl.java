@@ -48,7 +48,7 @@ public class ReclamationServiceImpl implements ReclamationService {
         reclamation.setSourceRole(sourceRole);
         reclamation.setSenderName(request.getSenderName().trim());
         reclamation.setSenderEmail(senderEmail);
-        reclamation.setPharmacyName(request.getPharmacyName().trim());
+        reclamation.setPharmacyName(normalizePharmacyName(request.getPharmacyName()));
         reclamation.setClaimType(claimType);
         reclamation.setCustomClaimType(customClaimType);
         reclamation.setMessage(message);
@@ -85,6 +85,15 @@ public class ReclamationServiceImpl implements ReclamationService {
         }
 
         return normalized;
+    }
+
+// Normalizes optional pharmacy name.
+    private String normalizePharmacyName(String pharmacyName) {
+        if (pharmacyName == null || pharmacyName.isBlank()) {
+            return null;
+        }
+
+        return pharmacyName.trim();
     }
 }
 

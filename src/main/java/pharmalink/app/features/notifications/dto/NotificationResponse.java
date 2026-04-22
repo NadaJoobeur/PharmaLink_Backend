@@ -6,15 +6,14 @@ import lombok.Getter;
 
 @Getter
 @Builder
-// Represents one patient notification returned by API.
-public class NotificationPatientResponse {
+// Represents one notification returned by API.
+public class NotificationResponse {
 
     private Long id;
     private String title;
     private String message;
     private String type;
     private Boolean read;
+    private Long reservationId;
     private LocalDateTime createdAt;
 }
-
-
