@@ -6,16 +6,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.Pharmacien;
-import pharmalink.app.domain.accounts.model.StatutAssistant;
-import pharmalink.app.domain.accounts.repository.PharmacienRepository;
-import pharmalink.app.domain.accounts.repository.UtilisateurRepository;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.model.StatutAssistant;
+import pharmalink.app.domain.comptes.repository.PharmacienRepository;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationResponse;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantCreateRequest;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantResponse;
 import pharmalink.app.features.pharmacy.assistants.mapper.AssistantMapper;
-import pharmalink.app.domain.accounts.repository.AssistantRepository;
+import pharmalink.app.domain.comptes.repository.AssistantRepository;
 import pharmalink.app.shared.jwt.JwtUtil;
 import pharmalink.app.shared.mail.EmailService;
 

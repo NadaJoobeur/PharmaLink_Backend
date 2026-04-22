@@ -2,9 +2,9 @@ package pharmalink.app.features.pharmacy.assistants.dto;
 
 import lombok.Builder;
 import lombok.Getter;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
-import pharmalink.app.domain.accounts.model.StatutAssistant;
-import pharmalink.app.domain.accounts.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.StatutAssistant;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 
 import java.time.LocalDateTime;
 import java.util.Set;

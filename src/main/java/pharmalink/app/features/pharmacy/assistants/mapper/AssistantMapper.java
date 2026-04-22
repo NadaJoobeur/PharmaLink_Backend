@@ -2,7 +2,7 @@ package pharmalink.app.features.pharmacy.assistants.mapper;
 
 import org.springframework.stereotype.Component;
 
-import pharmalink.app.domain.accounts.model.Assistant;
+import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantResponse;
 
 import java.util.LinkedHashSet;

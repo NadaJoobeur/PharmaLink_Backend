@@ -6,15 +6,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pharmalink.app.common.exception.ResourceNotFoundException;
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.PermissionAssistant;
-import pharmalink.app.domain.accounts.model.StatutAssistant;
-import pharmalink.app.domain.accounts.repository.UtilisateurRepository;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.StatutAssistant;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationResponse;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantSetPasswordRequest;
-import pharmalink.app.domain.accounts.repository.AssistantRepository;
+import pharmalink.app.domain.comptes.repository.AssistantRepository;
 import pharmalink.app.shared.jwt.JwtUtil;
 
 import java.time.LocalDateTime;

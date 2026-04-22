@@ -6,8 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import pharmalink.app.common.exception.ResourceNotFoundException;
-import pharmalink.app.domain.accounts.model.Pharmacien;
-import pharmalink.app.domain.accounts.repository.PharmacienRepository;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.repository.PharmacienRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;

@@ -66,6 +66,11 @@ public class SecurityConfig {
                 .requestMatchers("/api/patient/**").hasRole("PATIENT")
                 .requestMatchers("/api/assistant/**").hasRole("ASSISTANT")
                 .requestMatchers("/api/staff/**").hasAnyRole("PHARMACIEN", "ASSISTANT")
+                .requestMatchers("/api/medications/**", "/api/reservations/**", "/api/notifications/**")
+                    .hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
+                .requestMatchers("/api/reclamations/**").hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
+
+                // Tout le reste des endpoints necessite une authentification mais pas de role specifique.
                 .anyRequest().authenticated()
             )
             .authenticationProvider(authenticationProvider())
@@ -103,7 +108,7 @@ public class SecurityConfig {
         CorsConfiguration config = new CorsConfiguration();
 
         config.setAllowedOrigins(List.of("http://localhost:4200"));
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
 

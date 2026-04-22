@@ -1,11 +1,11 @@
 package pharmalink.app.features.auth.mapper;
 
 import org.springframework.stereotype.Component;
-import pharmalink.app.domain.accounts.model.Assistant;
-import pharmalink.app.domain.accounts.model.EmployePharmacie;
-import pharmalink.app.domain.accounts.model.Patient;
-import pharmalink.app.domain.accounts.model.Pharmacien;
-import pharmalink.app.domain.accounts.model.Utilisateur;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.EmployePharmacie;
+import pharmalink.app.domain.comptes.model.Patient;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.auth.dto.AuthResponse;
 import pharmalink.app.features.auth.dto.CurrentUserResponse;

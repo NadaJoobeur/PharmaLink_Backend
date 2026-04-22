@@ -5,8 +5,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Service;
 
-import pharmalink.app.domain.accounts.model.Admin;
-import pharmalink.app.domain.accounts.repository.AdminRepository;
+import pharmalink.app.domain.comptes.model.Admin;
+import pharmalink.app.domain.comptes.repository.AdminRepository;
 import pharmalink.app.features.auth.dto.AdminLoginRequest;
 import pharmalink.app.features.auth.dto.AdminLoginResponse;
 import pharmalink.app.features.auth.dto.QrCodeRequest;

@@ -1,5 +1,8 @@
 package pharmalink.app.domain.medicaments.model;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,10 +11,12 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pharmalink.app.domain.stocks.model.Stock;
 
 // Entite de referentiel representant un medicament partage dans l application.
 @Entity
@@ -38,13 +43,22 @@ public class Medicament {
     @Column(nullable = false)
     private String dci;
 
+    // Correspond au dosageAmount du contrat front.
     @Column(nullable = false)
     private String dosage;
+
+    // Nullable pour garder la compatibilite avec les anciennes lignes.
+    @Column(name = "unite_dosage")
+    private String uniteDosage;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private FormeGalenique forme;
 
+    // A garder ici tant que le reste du backend le lit depuis Medicament.
     @Column(nullable = false)
     private String laboratoire;
+
+    @OneToMany(mappedBy = "medicament")
+    private List<Stock> stocks = new ArrayList<>();
 }
