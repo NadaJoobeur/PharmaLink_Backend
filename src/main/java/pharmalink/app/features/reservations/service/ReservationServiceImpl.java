@@ -29,7 +29,7 @@ import pharmalink.app.features.reservations.dto.CreerReservationRequest;
 import pharmalink.app.features.reservations.dto.ReservationResponse;
 import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequest;
 import pharmalink.app.features.reservations.mapper.ReservationMapper;
-import pharmalink.app.features.shared.service.ProviderUtilisateurConnecte;
+import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
@@ -40,14 +40,14 @@ public class ReservationServiceImpl implements ReservationService {
     private final PharmacieRepository pharmacieRepository;
     private final MedicamentRepository medicationRepository;
     private final ReservationMapper reservationMapper;
-    private final ProviderUtilisateurConnecte currentUserProvider;
+    private final CurrentUserService currentUserService;
     private final NotificationPatientRepository notificationRepository;
 
     @Override
     @Transactional
 // Creates a reservation using pharmacy and medication payload data.
     public ReservationResponse createReservation(CreerReservationRequest request) {
-        Utilisateur authenticatedUser = currentUserProvider.getAuthenticatedUser();
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         Patient patient = requirePatient(authenticatedUser);
 
         Long pharmacyId = parseIdentifier(request.getPharmacyId(), "pharmacyId");
@@ -100,7 +100,7 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
 // Returns all reservations that belong to the authenticated patient.
     public List<ReservationResponse> getReservations() {
-        Utilisateur authenticatedUser = currentUserProvider.getAuthenticatedUser();
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         Role role = authenticatedUser.getRole();
 
         List<Reservation> reservations = switch (role) {
@@ -119,10 +119,10 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional(readOnly = true)
 // Returns one reservation by id after patient ownership verification.
     public ReservationResponse getReservationById(String reservationId) {
-    Utilisateur authenticatedUser = currentUserProvider.getAuthenticatedUser();
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         Long parsedReservationId = parseIdentifier(reservationId, "reservationId");
 
-    Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
+        Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
 
         return reservationMapper.toResponse(reservation);
     }
@@ -131,10 +131,10 @@ public class ReservationServiceImpl implements ReservationService {
     @Transactional
 // Updates reservation status according to frontend patch payload.
     public ReservationResponse updateStatutReservation(String reservationId, MettreAJourStatutReservationRequest request) {
-    Utilisateur authenticatedUser = currentUserProvider.getAuthenticatedUser();
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         Long parsedReservationId = parseIdentifier(reservationId, "reservationId");
 
-    Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
+        Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
 
         StatutReservation newStatus = StatutReservation.fromApiValue(request.getStatus());
         reservation.setStatus(newStatus);

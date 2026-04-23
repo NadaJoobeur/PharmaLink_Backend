@@ -14,14 +14,14 @@ import pharmalink.app.domain.notifications.model.NotificationPatient;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
 import pharmalink.app.features.notifications.dto.NotificationResponse;
 import pharmalink.app.features.notifications.mapper.NotificationMapper;
-import pharmalink.app.features.shared.service.ProviderUtilisateurConnecte;
+import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
 // Implements notification retrieval and read-marking logic.
 public class NotificationServiceImpl implements NotificationService {
 
-    private final ProviderUtilisateurConnecte currentUserProvider;
+    private final CurrentUserService currentUserService;
     private final NotificationPatientRepository notificationRepository;
     private final NotificationMapper notificationMapper;
 
@@ -29,7 +29,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional(readOnly = true)
 // Lists notifications for authenticated patient accounts.
     public List<NotificationResponse> getNotifications() {
-        Patient patient = requirePatient(currentUserProvider.getAuthenticatedUser());
+        Patient patient = requirePatient(currentUserService.getAuthenticatedUser());
 
         return notificationRepository.findByPatientIdOrderByCreatedAtDesc(patient.getId())
                 .stream()
@@ -41,7 +41,7 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
 // Marks a notification as read after ownership validation.
     public NotificationResponse markAsRead(String notificationId) {
-        Patient patient = requirePatient(currentUserProvider.getAuthenticatedUser());
+        Patient patient = requirePatient(currentUserService.getAuthenticatedUser());
         Long parsedId = parseIdentifier(notificationId, "id");
 
         NotificationPatient notification = notificationRepository

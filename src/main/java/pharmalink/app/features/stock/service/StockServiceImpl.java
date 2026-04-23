@@ -8,8 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
-import pharmalink.app.domain.medicaments.model.FormeGalenique;
+import pharmalink.app.domain.medicaments.model.FormeMedicament;
 import pharmalink.app.domain.medicaments.model.Medicament;
+import pharmalink.app.domain.medicaments.model.UniteDosageMedicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
@@ -39,6 +40,7 @@ public class StockServiceImpl implements StockService {
                 request.nomCommercial(),
                 request.dci(),
                 request.dosage(),
+                request.dosageUnit(),
                 request.forme(),
                 request.laboratoire()
         );
@@ -97,6 +99,7 @@ public class StockServiceImpl implements StockService {
                 request.nomCommercial(),
                 request.dci(),
                 request.dosage(),
+                request.dosageUnit(),
                 request.forme(),
                 request.laboratoire()
         );
@@ -144,25 +147,27 @@ public class StockServiceImpl implements StockService {
             String nomCommercial,
             String dci,
             String dosage,
-            FormeGalenique forme,
+            String dosageUnit,
+            FormeMedicament forme,
             String laboratoire
     ) {
+        String normalizedDosageUnit = UniteDosageMedicament.normalize(dosageUnit);
+
         return medicamentRepository.findExistingMedicament(
                 normalize(nomCommercial),
                 normalize(dci),
                 normalize(dosage),
-                null,
+                normalizedDosageUnit,
                 forme,
                 normalize(laboratoire)
-        )
-
-                .orElseGet(() -> createMedicament(
-                        normalize(nomCommercial),
-                        normalize(dci),
-                        normalize(dosage),
-                        forme,
-                        normalize(laboratoire)
-                ));
+        ).orElseGet(() -> createMedicament(
+                normalize(nomCommercial),
+                normalize(dci),
+                normalize(dosage),
+                normalizedDosageUnit,
+                forme,
+                normalize(laboratoire)
+        ));
     }
 
     // Cree et persiste une nouvelle reference medicament dans le referentiel.
@@ -170,13 +175,15 @@ public class StockServiceImpl implements StockService {
             String nomCommercial,
             String dci,
             String dosage,
-            FormeGalenique forme,
+            String dosageUnit,
+            FormeMedicament forme,
             String laboratoire
     ) {
         Medicament medicament = new Medicament();
         medicament.setNomCommercial(nomCommercial);
         medicament.setDci(dci);
         medicament.setDosage(dosage);
+        medicament.setUniteDosage(dosageUnit);
         medicament.setForme(forme);
         medicament.setLaboratoire(laboratoire);
         return medicamentRepository.save(medicament);

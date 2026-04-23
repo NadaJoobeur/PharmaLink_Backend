@@ -1,12 +1,12 @@
-package pharmalink.app.features.profil.dto;
+package pharmalink.app.features.patientProfile.dto;
 
 import lombok.Builder;
 import lombok.Getter;
 
 @Getter
 @Builder
-// Represents patient profile payload returned by API.
-public class ProfilPatientResponse {
+// Represents the full patient profile payload returned by patient profile endpoints.
+public class PatientProfileResponse {
 
     private String firstName;
     private String lastName;
@@ -19,5 +19,3 @@ public class ProfilPatientResponse {
     private Double latitude;
     private Double longitude;
 }
-
-

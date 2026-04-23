@@ -21,7 +21,7 @@ import pharmalink.app.domain.ordonnances.model.StatutOrdonnance;
 import pharmalink.app.domain.ordonnances.repository.OrdonnanceRepository;
 import pharmalink.app.features.ordonnances.dto.OrdonnanceResponse;
 import pharmalink.app.features.ordonnances.mapper.OrdonnanceMapper;
-import pharmalink.app.features.shared.service.ProviderPatientConnecte;
+import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
@@ -30,7 +30,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
 
     private final OrdonnanceRepository ordonnanceRepository;
     private final MedicamentRepository medicationRepository;
-    private final ProviderPatientConnecte currentPatientProvider;
+    private final CurrentUserService currentUserService;
     private final OrdonnanceMapper ordonnanceMapper;
 
     @Value("${app.upload.dir:storage}")
@@ -40,7 +40,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     @Transactional
 // Creates an ordonnance from multipart payload with file or URL fallback.
     public OrdonnanceResponse createOrdonnance(MultipartFile imageFile, String imageUrl) {
-        var patient = currentPatientProvider.getAuthenticatedPatient();
+        var patient = currentUserService.getAuthenticatedPatient();
         String resolvedImageUrl = resolveImageUrl(imageFile, imageUrl, patient.getId());
 
         Ordonnance ordonnance = new Ordonnance();
@@ -63,7 +63,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
     @Transactional
 // Performs deterministic placeholder extraction for uploaded ordonnance.
     public OrdonnanceResponse extract(String ordonnanceId) {
-        var patient = currentPatientProvider.getAuthenticatedPatient();
+        var patient = currentUserService.getAuthenticatedPatient();
         Long parsedOrdonnanceId = parseIdentifier(ordonnanceId, "id");
 
         Ordonnance ordonnance = ordonnanceRepository

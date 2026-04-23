@@ -1,4 +1,4 @@
-package pharmalink.app.features.profil.dto;
+package pharmalink.app.features.patientProfile.dto;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -8,8 +8,8 @@ import lombok.Setter;
 
 @Getter
 @Setter
-// Represents profile update request fields for patient endpoint.
-public class MettreAJourProfilPatientRequest {
+// Represents profile update request fields for the authenticated patient.
+public class UpdatePatientProfileRequest {
 
     @NotBlank(message = "firstName is required")
     private String firstName;
@@ -43,5 +43,3 @@ public class MettreAJourProfilPatientRequest {
 
     private String confirmPassword;
 }
-
-

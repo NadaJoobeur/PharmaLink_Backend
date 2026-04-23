@@ -12,7 +12,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
-import pharmalink.app.domain.medicaments.model.FormeGalenique;
+import pharmalink.app.domain.medicaments.model.FormeMedicament;
 import pharmalink.app.domain.medicaments.model.Medicament;
 
 // Repository d acces aux medicaments du referentiel global.
@@ -38,7 +38,7 @@ public interface MedicamentRepository extends JpaRepository<Medicament, Long>, J
             @Param("dci") String dci,
             @Param("dosage") String dosage,
             @Param("uniteDosage") String uniteDosage,
-            @Param("forme") FormeGalenique forme,
+            @Param("forme") FormeMedicament forme,
             @Param("laboratoire") String laboratoire
     );
 
@@ -46,7 +46,7 @@ public interface MedicamentRepository extends JpaRepository<Medicament, Long>, J
     List<Medicament> findByDciIgnoreCase(String dci);
 
     // Recherche les medicaments selon le contrat front actuel.
-    default List<Medicament> search(String query, FormeGalenique forme, String dosageAmount, String dosageUnit) {
+    default List<Medicament> search(String query, FormeMedicament forme, String dosageAmount, String dosageUnit) {
         Specification<Medicament> specification = Specification.where(null);
 
         if (query != null) {

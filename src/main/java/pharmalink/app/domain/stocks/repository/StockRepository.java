@@ -1,5 +1,6 @@
 package pharmalink.app.domain.stocks.repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,11 +11,11 @@ import org.springframework.stereotype.Repository;
 
 import pharmalink.app.domain.stocks.model.Stock;
 
-// Repository d acces aux stocks des pharmacies.
 @Repository
+// Provides stock queries used by pharmacy management and patient search.
 public interface StockRepository extends JpaRepository<Stock, Long> {
 
-    // Retourne tous les stocks d une pharmacie avec leur medicament charge.
+    // Returns all stock rows of one pharmacy with medication details loaded.
     @Query("""
             select s
             from Stock s
@@ -24,13 +25,39 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
             """)
     List<Stock> findByPharmacieIdWithMedicament(@Param("pharmacieId") Long pharmacieId);
 
-    // Verifie si une pharmacie possede deja un stock pour ce medicament.
+    // Returns all stock rows of one pharmacy with pharmacy and medication details loaded.
+    @Query("""
+            select s
+            from Stock s
+            join fetch s.pharmacie p
+            join fetch s.medicament m
+            where p.id = :pharmacieId
+            order by s.dateMaj desc
+            """)
+    List<Stock> findByPharmacieIdWithPharmacieAndMedicament(@Param("pharmacieId") Long pharmacieId);
+
+    // Returns available stock rows for selected pharmacies and selected medications.
+    @Query("""
+            select s
+            from Stock s
+            join fetch s.pharmacie p
+            join fetch s.medicament m
+            where p.id in :pharmacyIds
+              and m.id in :medicationIds
+              and s.quantite > 0
+            """)
+    List<Stock> findAvailableStocks(
+            @Param("pharmacyIds") Collection<Long> pharmacyIds,
+            @Param("medicationIds") Collection<Long> medicationIds
+    );
+
+    // Checks whether one pharmacy already has a stock row for one medication.
     boolean existsByPharmacieIdAndMedicamentId(Long pharmacieId, Long medicamentId);
 
-    // Retourne le stock d un medicament pour une pharmacie donnee.
+    // Returns one stock row for a pharmacy and a medication.
     Optional<Stock> findByPharmacieIdAndMedicamentId(Long pharmacieId, Long medicamentId);
 
-    // Retourne un stock precis d une pharmacie avec son medicament charge.
+    // Returns one stock row of a pharmacy with medication details loaded.
     @Query("""
             select s
             from Stock s
@@ -43,7 +70,7 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
             @Param("pharmacieId") Long pharmacieId
     );
 
-    // Recherche les stocks d une pharmacie par nom commercial, DCI ou laboratoire.
+    // Searches pharmacy stock by commercial name, DCI or laboratory.
     @Query("""
             select s
             from Stock s
@@ -61,7 +88,7 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
             @Param("search") String search
     );
 
-    // Retourne uniquement les stocks en rupture ou en stock faible pour une pharmacie.
+    // Returns out-of-stock or low-stock rows for one pharmacy.
     @Query("""
             select s
             from Stock s

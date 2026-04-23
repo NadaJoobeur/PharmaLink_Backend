@@ -9,13 +9,15 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.medicaments.model.Medicament;
-import pharmalink.app.domain.medicaments.model.FormeGalenique;
-import pharmalink.app.domain.medicaments.model.StockMedicamentPharmacie;
+import pharmalink.app.domain.medicaments.model.FormeMedicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
-import pharmalink.app.domain.medicaments.repository.StockMedicamentPharmacieRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
+import pharmalink.app.domain.stocks.model.Stock;
+import pharmalink.app.domain.stocks.repository.StockRepository;
+import java.math.BigDecimal;
+
 
 @Slf4j
 @Component
@@ -25,7 +27,8 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
 
     private final PharmacieRepository pharmacieRepository;
     private final MedicamentRepository medicationRepository;
-    private final StockMedicamentPharmacieRepository stockRepository;
+    private final StockRepository stockRepository;
+
 
     @Value("${app.demo.seed-enabled:true}")
     private boolean demoSeedEnabled;
@@ -129,14 +132,14 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
         }
 
         List<Medicament> medications = List.of(
-                buildMedicament("Doliprane", "Paracetamol", FormeGalenique.COMPRIME, "1000", "mg"),
-                buildMedicament("Paracetamol Generic", "Paracetamol", FormeGalenique.COMPRIME, "500", "mg"),
-                buildMedicament("Amoxicilline Biogaran", "Amoxicilline", FormeGalenique.GELULE, "500", "mg"),
-                buildMedicament("IbuSirop", "Ibuprofene", FormeGalenique.SIROP, "100", "mg/ml"),
-                buildMedicament("Ceftriaxone Injectable", "Ceftriaxone", FormeGalenique.INJECTABLE, "1", "g"),
-                buildMedicament("Ketoprofene Gel", "Ketoprofene", FormeGalenique.POMMADE, "2.5", "%"),
-                buildMedicament("Glycerine Suppo", "Glycerine", FormeGalenique.SUPPOSITOIRE, "2", "g"),
-                buildMedicament("Smecta Poudre", "Diosmectite", FormeGalenique.POUDRE, "3", "g")
+                buildMedicament("Doliprane", "Paracetamol", FormeMedicament.COMPRIME, "1000", "mg"),
+                buildMedicament("Paracetamol Generic", "Paracetamol", FormeMedicament.COMPRIME, "500", "mg"),
+                buildMedicament("Amoxicilline Biogaran", "Amoxicilline", FormeMedicament.GELULE, "500", "mg"),
+                buildMedicament("IbuSirop", "Ibuprofene", FormeMedicament.SIROP, "100", "mg/ml"),
+                buildMedicament("Ceftriaxone Injectable", "Ceftriaxone", FormeMedicament.INJECTABLE, "1", "g"),
+                buildMedicament("Ketoprofene Gel", "Ketoprofene",FormeMedicament.POMMADE, "2.5", "%"),
+                buildMedicament("Glycerine Suppo", "Glycerine", FormeMedicament.SUPPOSITOIRE, "2", "g"),
+                buildMedicament("Smecta Poudre", "Diosmectite", FormeMedicament.POUDRE, "3", "g")
         );
 
         List<Medicament> savedMedicaments = medicationRepository.saveAll(medications);
@@ -162,7 +165,7 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
             return;
         }
 
-        List<StockMedicamentPharmacie> stocks = new ArrayList<>();
+        List<Stock> stocks = new ArrayList<>();
 
         for (int pharmacyIndex = 0; pharmacyIndex < activePharmacies.size(); pharmacyIndex++) {
             Pharmacie pharmacy = activePharmacies.get(pharmacyIndex);
@@ -170,12 +173,17 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
             for (int medicationIndex = 0; medicationIndex < medications.size(); medicationIndex++) {
                 Medicament medication = medications.get(medicationIndex);
 
-                StockMedicamentPharmacie stock = new StockMedicamentPharmacie();
+                Stock stock = new Stock();
                 stock.setPharmacie(pharmacy);
                 stock.setMedicament(medication);
 
                 int quantity = ((pharmacyIndex + 2) * (medicationIndex + 3)) % 35 + 5;
-                stock.setAvailableQuantity(quantity);
+                stock.setQuantite(quantity);
+
+                BigDecimal price = BigDecimal.valueOf(3.500 + medicationIndex + (pharmacyIndex * 0.750));
+                stock.setPrixVente(price);
+
+                stock.setSeuilAlerte(5);
 
                 stocks.add(stock);
             }
@@ -183,13 +191,13 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
 
         stockRepository.saveAll(stocks);
         log.info("Seeded demo stock rows: {}", stocks.size());
-    }
+        }
 
 // Builds one medication aggregate with the fields needed by search APIs.
     private Medicament buildMedicament(
             String name,
             String dci,
-            FormeGalenique form,
+            FormeMedicament form,
             String dosageAmount,
             String dosageUnit
     ) {

@@ -6,7 +6,7 @@ import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import pharmalink.app.domain.medicaments.model.FormeGalenique;
+import pharmalink.app.domain.medicaments.model.FormeMedicament;
 
 // Requete de creation d un stock avec les informations du medicament et du stock.
 public record StockCreateRequest(
@@ -20,8 +20,11 @@ public record StockCreateRequest(
         @NotBlank(message = "Le dosage est obligatoire")
         String dosage,
 
+        @NotBlank(message = "L unite de dosage est obligatoire")
+        String dosageUnit,
+
         @NotNull(message = "La forme galenique est obligatoire")
-        FormeGalenique forme,
+        FormeMedicament forme,
 
         @NotBlank(message = "Le laboratoire est obligatoire")
         String laboratoire,

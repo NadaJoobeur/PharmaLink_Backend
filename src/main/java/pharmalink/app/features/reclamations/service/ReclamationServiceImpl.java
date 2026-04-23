@@ -12,7 +12,7 @@ import pharmalink.app.domain.reclamations.repository.ReclamationRepository;
 import pharmalink.app.features.reclamations.dto.CreerReclamationRequest;
 import pharmalink.app.features.reclamations.dto.ReclamationResponse;
 import pharmalink.app.features.reclamations.mapper.ReclamationMapper;
-import pharmalink.app.features.shared.service.ProviderPatientConnecte;
+import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
@@ -21,13 +21,13 @@ public class ReclamationServiceImpl implements ReclamationService {
 
     private final ReclamationRepository reclamationRepository;
     private final ReclamationMapper reclamationMapper;
-    private final ProviderPatientConnecte currentPatientProvider;
+    private final CurrentUserService currentUserService;
 
     @Override
     @Transactional
 // Creates a reclamation after applying request contract validations.
     public ReclamationResponse create(CreerReclamationRequest request) {
-        String authenticatedEmail = currentPatientProvider.getAuthenticatedEmail().trim().toLowerCase();
+        String authenticatedEmail = currentUserService.getAuthenticatedEmail().trim().toLowerCase();
         String senderEmail = request.getSenderEmail().trim().toLowerCase();
 
         if (!authenticatedEmail.equals(senderEmail)) {
@@ -61,7 +61,7 @@ public class ReclamationServiceImpl implements ReclamationService {
     @Transactional(readOnly = true)
 // Returns reclamations for the authenticated sender email.
     public List<ReclamationResponse> getCurrentUserReclamations() {
-        String authenticatedEmail = currentPatientProvider.getAuthenticatedEmail();
+        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
 
         return reclamationRepository.findBySenderEmailIgnoreCaseOrderByCreatedAtDesc(authenticatedEmail)
                 .stream()

@@ -18,6 +18,7 @@ public class StockMapper {
                 stock.getMedicament().getNomCommercial(),
                 stock.getMedicament().getDci(),
                 stock.getMedicament().getDosage(),
+                stock.getMedicament().getUniteDosage(),
                 stock.getMedicament().getForme(),
                 stock.getMedicament().getLaboratoire(),
                 stock.getQuantite(),

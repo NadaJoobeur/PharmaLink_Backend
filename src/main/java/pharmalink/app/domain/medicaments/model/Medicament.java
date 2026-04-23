@@ -53,7 +53,7 @@ public class Medicament {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private FormeGalenique forme;
+    private FormeMedicament forme;
 
     // Nullable during the merge transition because demo seed data does not always provide it.
     @Column

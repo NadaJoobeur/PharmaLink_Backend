@@ -3,7 +3,7 @@ package pharmalink.app.features.medicaments.dto;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-import pharmalink.app.domain.medicaments.model.FormeGalenique;
+import pharmalink.app.domain.medicaments.model.FormeMedicament;
 
 // Vue plate d un medicament en stock pour l admin.
 public record AdminMedicamentResponse(
@@ -15,7 +15,7 @@ public record AdminMedicamentResponse(
         String nomCommercial,
         String dci,
         String dosage,
-        FormeGalenique forme,
+        FormeMedicament forme,
         String laboratoire,
         Integer quantite,
         BigDecimal prixVente,

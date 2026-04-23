@@ -2,7 +2,7 @@ package pharmalink.app.features.recherchepharmacies.mapper;
 
 import java.util.List;
 import org.springframework.stereotype.Component;
-import pharmalink.app.domain.medicaments.model.StockMedicamentPharmacie;
+import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.recherchepharmacies.dto.DisponibiliteMedicamentPharmacieResponse;
 import pharmalink.app.features.recherchepharmacies.dto.RecherchePharmaciesResponse;
@@ -15,7 +15,7 @@ public class RecherchePharmaciesMapper {
     public RecherchePharmaciesResponse toResponse(
             Pharmacie pharmacie,
             double distanceKm,
-            List<StockMedicamentPharmacie> stocks
+            List<Stock> stocks
     ) {
         String address = String.format(
                 "%s %s, %s %s, %s",
@@ -25,13 +25,14 @@ public class RecherchePharmaciesMapper {
                 pharmacie.getVille(),
                 pharmacie.getPays()
         );
-
+        
+        // Converts one pharmacy and its stock availability into the patient search response.
         List<DisponibiliteMedicamentPharmacieResponse> medications = stocks.stream()
                 .map(stock -> DisponibiliteMedicamentPharmacieResponse.builder()
                         .medicationId(stock.getMedicament().getId())
                         .medicationName(stock.getMedicament().getNomCommercial())
-                        .stock(stock.getAvailableQuantity())
-                        .available(stock.getAvailableQuantity() != null && stock.getAvailableQuantity() > 0)
+                        .stock(stock.getQuantite())
+                        .available(stock.getQuantite() != null && stock.getQuantite() > 0)
                         .build())
                 .toList();
 

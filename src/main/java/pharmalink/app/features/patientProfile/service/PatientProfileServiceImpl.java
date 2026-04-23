@@ -1,4 +1,4 @@
-package pharmalink.app.features.profil.service;
+package pharmalink.app.features.patientProfile.service;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
@@ -11,35 +11,36 @@ import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.domain.comptes.model.Patient;
 import pharmalink.app.domain.comptes.repository.PatientRepository;
 import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
-import pharmalink.app.features.profil.dto.MettreAJourPositionPatientRequest;
-import pharmalink.app.features.profil.dto.ProfilPatientResponse;
-import pharmalink.app.features.profil.dto.MettreAJourProfilPatientRequest;
-import pharmalink.app.features.profil.mapper.ProfilPatientMapper;
-import pharmalink.app.features.shared.service.ProviderPatientConnecte;
+import pharmalink.app.features.auth.dto.MessageResponse;
+import pharmalink.app.features.patientProfile.dto.PatientProfileResponse;
+import pharmalink.app.features.patientProfile.dto.UpdatePatientLocationRequest;
+import pharmalink.app.features.patientProfile.dto.UpdatePatientProfileRequest;
+import pharmalink.app.features.patientProfile.mapper.PatientProfileMapper;
+import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
-// Implements profile retrieval and update logic for patient accounts.
-public class ProfilPatientServiceImpl implements ProfilPatientService {
+// Implements patient profile retrieval, profile update and location update logic.
+public class PatientProfileServiceImpl implements PatientProfileService {
 
-    private final ProviderPatientConnecte currentPatientProvider;
+    private final CurrentUserService currentUserService;
     private final PatientRepository patientRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final PasswordEncoder passwordEncoder;
-    private final ProfilPatientMapper profileMapper;
+    private final PatientProfileMapper patientProfileMapper;
 
     @Override
     @Transactional(readOnly = true)
-// Returns profile data for currently authenticated patient.
-    public ProfilPatientResponse getProfile() {
-        return profileMapper.toResponse(currentPatientProvider.getAuthenticatedPatient());
+    // Returns profile data for the currently authenticated patient.
+    public PatientProfileResponse getProfile() {
+        return patientProfileMapper.toResponse(currentUserService.getAuthenticatedPatient());
     }
 
     @Override
     @Transactional
-// Updates profile fields and optional password for authenticated patient.
-    public ProfilPatientResponse updateProfile(MettreAJourProfilPatientRequest request) {
-        Patient patient = currentPatientProvider.getAuthenticatedPatient();
+    // Updates profile fields and optional password for the authenticated patient.
+    public PatientProfileResponse updateProfile(UpdatePatientProfileRequest request) {
+        Patient patient = currentUserService.getAuthenticatedPatient();
 
         String normalizedEmail = request.getEmail().trim().toLowerCase();
         if (!normalizedEmail.equalsIgnoreCase(patient.getEmail())
@@ -59,25 +60,38 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         handlePasswordChange(patient, request);
 
         Patient updatedPatient = patientRepository.save(patient);
-        return profileMapper.toResponse(updatedPatient);
+        return patientProfileMapper.toResponse(updatedPatient);
     }
 
     @Override
     @Transactional
-// Updates persisted patient coordinates used for pharmacy search.
-    public ProfilPatientResponse updateLocation(MettreAJourPositionPatientRequest request) {
-        Patient patient = currentPatientProvider.getAuthenticatedPatient();
+    // Updates patient coordinates and returns the refreshed full profile.
+    public PatientProfileResponse updateLocation(UpdatePatientLocationRequest request) {
+        Patient updatedPatient = updateLocationEntity(request);
+        return patientProfileMapper.toResponse(updatedPatient);
+    }
+
+    @Override
+    @Transactional
+    // Updates patient coordinates while preserving the legacy message response contract.
+    public MessageResponse updateLocationMessage(UpdatePatientLocationRequest request) {
+        updateLocationEntity(request);
+        return new MessageResponse("Position enregistree avec succes");
+    }
+
+    // Applies location validation and persists coordinates for the current patient.
+    private Patient updateLocationEntity(UpdatePatientLocationRequest request) {
+        Patient patient = currentUserService.getAuthenticatedPatient();
 
         validateCoordinates(request.getLatitude(), request.getLongitude());
 
         patient.setLatitude(request.getLatitude());
         patient.setLongitude(request.getLongitude());
 
-        Patient updatedPatient = patientRepository.save(patient);
-        return profileMapper.toResponse(updatedPatient);
+        return patientRepository.save(patient);
     }
 
-// Parses ISO date string from request contract.
+    // Parses ISO date string from request contract.
     private LocalDate parseBirthDate(String birthDate) {
         try {
             return LocalDate.parse(birthDate.trim());
@@ -86,8 +100,8 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         }
     }
 
-// Applies conditional password update validation rules.
-    private void handlePasswordChange(Patient patient, MettreAJourProfilPatientRequest request) {
+    // Applies conditional password update validation rules.
+    private void handlePasswordChange(Patient patient, UpdatePatientProfileRequest request) {
         boolean hasNewPassword = hasText(request.getNewPassword());
         boolean hasCurrentPassword = hasText(request.getCurrentPassword());
         boolean hasConfirmPassword = hasText(request.getConfirmPassword());
@@ -115,7 +129,7 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         patient.setPassword(passwordEncoder.encode(request.getNewPassword()));
     }
 
-// Validates latitude/longitude boundaries.
+    // Validates latitude and longitude boundaries.
     private void validateCoordinates(Double latitude, Double longitude) {
         if (latitude == null || longitude == null) {
             throw new BadRequestException("latitude and longitude are required");
@@ -130,10 +144,8 @@ public class ProfilPatientServiceImpl implements ProfilPatientService {
         }
     }
 
-// Checks if a string contains at least one non-whitespace character.
+    // Checks if a string contains at least one non-whitespace character.
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 }
-
-
