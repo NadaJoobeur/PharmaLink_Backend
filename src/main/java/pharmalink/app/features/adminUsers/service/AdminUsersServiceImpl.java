@@ -356,9 +356,10 @@ public class AdminUsersServiceImpl implements AdminUsersService {
                         "Pharmacie introuvable avec l id : " + pharmacieId
                 ));
 
-        if (pharmacie.getStatut() == StatutPharmacie.REFUSEE || pharmacie.getStatut() == StatutPharmacie.SUSPENDUE) {
-            throw new BadRequestException("Impossible d affecter un pharmacien a cette pharmacie dans son statut actuel");
-        }
+        if (pharmacie.getStatut() != StatutPharmacie.ACTIVE) {
+            throw new BadRequestException("Un pharmacien ne peut etre affecte qu a une pharmacie active");
+}
+
 
         String normalizedEmail = normalizeEmail(request.getEmail());
         assertEmailAvailable(normalizedEmail);
@@ -389,11 +390,6 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         pharmacien.setPharmacie(pharmacie);
 
         Pharmacien savedPharmacien = pharmacienRepository.save(pharmacien);
-
-        if (pharmacie.getStatut() == StatutPharmacie.EN_ATTENTE || pharmacie.getStatut() == StatutPharmacie.APPROUVEE) {
-            pharmacie.setStatut(StatutPharmacie.ACTIVE);
-            pharmacieRepository.save(pharmacie);
-        }
 
         sendCredentialsEmail(
                 savedPharmacien.getEmail(),
@@ -680,13 +676,9 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     }
     // Retourne les statuts de pharmacie autorises selon le flux de creation.
     private List<StatutPharmacie> resolveEligibleStatuses(AdminUserPharmacySelectionFlow flow) {
-        return switch (flow) {
-            case ASSISTANT -> List.of(StatutPharmacie.ACTIVE);
-            case PHARMACIEN_EXISTING -> List.of(
-                    StatutPharmacie.EN_ATTENTE,
-                    StatutPharmacie.APPROUVEE,
-                    StatutPharmacie.ACTIVE
-            );
-        };
-    }
+    return switch (flow) {
+        case ASSISTANT -> List.of(StatutPharmacie.ACTIVE);
+        case PHARMACIEN_EXISTING -> List.of(StatutPharmacie.ACTIVE);
+    };
+}
 }
