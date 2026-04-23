@@ -6,5 +6,6 @@ package pharmalink.app.domain.comptes.model;
 public enum PermissionAssistant {
     RESERVATIONS,
     STOCK,
-    NOTIFICATIONS
+    NOTIFICATIONS,
+    RECLAMATIONS
 }

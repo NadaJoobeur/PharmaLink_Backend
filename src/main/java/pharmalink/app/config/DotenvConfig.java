@@ -40,6 +40,7 @@ public class DotenvConfig implements
                 Map.entry("MAIL_SMTP_STARTTLS_ENABLE", dotenv.get("MAIL_SMTP_STARTTLS_ENABLE", "false")),
                 Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", "")),
                 Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", "")),
+                Map.entry("APP_DEMO_SEED_ENABLED", dotenv.get("APP_DEMO_SEED_ENABLED", "false")),
                 Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get("APP_FRONTEND_VERIFY_URL", "http://localhost:8080/api/auth/verify-email")),
                 Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get("APP_FRONTEND_RESET_PASSWORD_URL", "http://localhost:4200/auth/reset-password")),
                 Map.entry("APP_MAIL_FROM", dotenv.get("APP_MAIL_FROM", "no-reply@pharmalink.local")),
