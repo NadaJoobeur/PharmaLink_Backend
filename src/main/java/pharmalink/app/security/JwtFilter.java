@@ -56,7 +56,7 @@ public class JwtFilter extends OncePerRequestFilter {
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-                if (!userDetails.isEnabled()) {
+                if (!userDetails.isEnabled() || !userDetails.isAccountNonLocked()) {
                     SecurityContextHolder.clearContext();
                     filterChain.doFilter(request, response);
                     return;

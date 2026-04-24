@@ -8,6 +8,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationServiceException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -74,8 +75,10 @@ public class AuthServiceImpl implements AuthService {
                             request.getPassword()
                     )
             );
+        } catch (LockedException ex) {
+            throw new UnauthorizedException("Account is suspended.");
         } catch (DisabledException ex) {
-            throw new UnauthorizedException("Account is not active.");
+            throw new UnauthorizedException("Account is inactive.");
         } catch (BadCredentialsException ex) {
             throw new UnauthorizedException("Invalid email or password.");
         } catch (AuthenticationServiceException ex) {

@@ -15,10 +15,11 @@ import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Ce service charge les informations de l'utilisateur pour Spring Security.
- * Il prÃ©pare aussi les rÃ´les et permissions utilisÃ©s pendant l'authentification.
+ * Il prépare aussi les roles et permissions utilisées pendant l'authentification.
  */
 @Service
 @RequiredArgsConstructor
@@ -28,38 +29,41 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private final UtilisateurRepository utilisateurRepository;
 
     /**
-     * Cette mÃ©thode charge l'utilisateur par son email.
-     * Elle construit ensuite les authorities selon son rÃ´le et ses permissions.
+     * Cette méthode charge l'utilisateur par son email.
+     * Elle construit ensuite les authorities selon son role et ses permissions.
      */
-    @Override
+    
 // Charge un utilisateur par email et construit ses authorities de securite.
-    public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+    @Override
+public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+    String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
 
-        Utilisateur utilisateur = utilisateurRepository
-                .findByEmail(email)
-                .orElseThrow(() -> new UsernameNotFoundException(
-                        "Utilisateur introuvable avec l'email : " + email
-                ));
+    Utilisateur utilisateur = utilisateurRepository
+            .findByEmail(normalizedEmail)
+            .orElseThrow(() -> new UsernameNotFoundException(
+                    "Utilisateur introuvable avec l'email : " + normalizedEmail
+            ));
 
-        List<SimpleGrantedAuthority> authorities = new ArrayList<>();
-        authorities.add(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name()));
+    List<SimpleGrantedAuthority> authorities = new ArrayList<>();
+    authorities.add(new SimpleGrantedAuthority("ROLE_" + utilisateur.getRole().name()));
 
-        if (utilisateur instanceof Assistant assistant) {
-            assistant.getPermissions().forEach(permission ->
-                    authorities.add(new SimpleGrantedAuthority("PERM_" + permission.name()))
-            );
-        }
-
-        boolean enabled = utilisateur.getStatut() == StatutUtilisateur.ACTIF;
-
-        return new User(
-                utilisateur.getEmail(),
-                utilisateur.getPassword(),
-                enabled,
-                true,
-                true,
-                true,
-                authorities
+    if (utilisateur instanceof Assistant assistant) {
+        assistant.getPermissions().forEach(permission ->
+                authorities.add(new SimpleGrantedAuthority("PERM_" + permission.name()))
         );
     }
+
+    boolean enabled = utilisateur.getStatut() == StatutUtilisateur.ACTIF;
+    boolean accountNonLocked = utilisateur.getStatut() != StatutUtilisateur.SUSPENDED;
+
+    return new User(
+            utilisateur.getEmail(),
+            utilisateur.getPassword(),
+            enabled,
+            true,
+            true,
+            accountNonLocked,
+            authorities
+    );
+}
 }
