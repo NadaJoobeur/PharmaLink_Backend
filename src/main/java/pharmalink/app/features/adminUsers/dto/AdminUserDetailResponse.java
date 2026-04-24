@@ -5,6 +5,7 @@ import java.util.Set;
 
 import lombok.Builder;
 import lombok.Getter;
+import pharmalink.app.domain.comptes.model.AccountDisplayStatus;
 import pharmalink.app.domain.comptes.model.PermissionAssistant;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.StatutAssistant;
@@ -23,6 +24,7 @@ public class AdminUserDetailResponse {
     private String photoPath;
     private Role role;
     private StatutUtilisateur statut;
+    private AccountDisplayStatus displayStatus;
     private Boolean createdByAdmin;
     private LocalDateTime dateInscription;
 

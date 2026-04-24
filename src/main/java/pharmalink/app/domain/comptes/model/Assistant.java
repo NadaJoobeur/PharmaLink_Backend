@@ -67,19 +67,23 @@ public class Assistant extends EmployePharmacie {
                 : EnumSet.copyOf(permissions);
     }
 
-    // Place l'assistant dans l'Ã©tat attente d'activation aprÃ¨s envoi ou renvoi du mail.
+    // Place l'assistant dans l'etat attente d'activation apres envoi ou renvoi du mail.
     public void markPendingActivation(String encodedTemporaryPassword, LocalDateTime sentAt) {
         this.setPassword(encodedTemporaryPassword);
         this.setStatut(StatutUtilisateur.INACTIF);
+        this.setSuspendedByPharmacy(Boolean.FALSE);
+        this.setStatutAvantSuspensionPharmacie(null);
         this.statutAssistant = StatutAssistant.EN_ATTENTE_ACTIVATION;
         this.dateDernierEnvoiInvitation = sentAt;
         this.dateActivation = null;
     }
 
-    // Active dÃ©finitivement l'assistant une fois son mot de passe confirmÃ©.
+    // Active definitivement l'assistant une fois son mot de passe confirme.
     public void markActive(String encodedPassword, LocalDateTime activatedAt) {
         this.setPassword(encodedPassword);
         this.setStatut(StatutUtilisateur.ACTIF);
+        this.setSuspendedByPharmacy(Boolean.FALSE);
+        this.setStatutAvantSuspensionPharmacie(null);
         this.statutAssistant = StatutAssistant.ACTIVE;
         this.dateActivation = activatedAt;
     }

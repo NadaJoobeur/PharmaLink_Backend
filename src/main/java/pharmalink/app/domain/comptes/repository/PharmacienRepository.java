@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 import pharmalink.app.domain.comptes.model.Pharmacien;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -25,4 +26,7 @@ public interface PharmacienRepository extends JpaRepository<Pharmacien, Long> {
 
     // Recherche le pharmacien actif principal d une pharmacie.
     Optional<Pharmacien> findFirstByPharmacieIdAndStatut(Long pharmacieId, StatutUtilisateur statut);
+    // Recherche tous les pharmaciens rattaches a une pharmacie.
+    List<Pharmacien> findAllByPharmacieId(Long pharmacieId);
+
 }

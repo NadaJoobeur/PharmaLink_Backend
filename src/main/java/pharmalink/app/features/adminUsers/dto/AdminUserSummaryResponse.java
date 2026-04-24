@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 
 import lombok.Builder;
 import lombok.Getter;
+import pharmalink.app.domain.comptes.model.AccountDisplayStatus;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.StatutAssistant;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
@@ -20,6 +21,7 @@ public class AdminUserSummaryResponse {
     private String telephone;
     private Role role;
     private StatutUtilisateur statut;
+    private AccountDisplayStatus displayStatus;
     private StatutAssistant statutAssistant;
     private LocalDateTime dateInscription;
     private Boolean createdByAdmin;
