@@ -5,6 +5,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
+import pharmalink.app.common.exception.UnauthorizedException;
+import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
+import pharmalink.app.domain.comptes.model.Role;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.reclamations.model.Reclamation;
 import pharmalink.app.domain.reclamations.model.RoleSourceReclamation;
 import pharmalink.app.domain.reclamations.model.TypeReclamation;
@@ -27,6 +32,9 @@ public class ReclamationServiceImpl implements ReclamationService {
     @Transactional
 // Creates a reclamation after applying request contract validations.
     public ReclamationResponse create(CreerReclamationRequest request) {
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
+        requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
+
         String authenticatedEmail = currentUserService.getAuthenticatedEmail().trim().toLowerCase();
         String senderEmail = request.getSenderEmail().trim().toLowerCase();
 
@@ -34,7 +42,7 @@ public class ReclamationServiceImpl implements ReclamationService {
             throw new BadRequestException("senderEmail must match authenticated user email");
         }
 
-        RoleSourceReclamation sourceRole = RoleSourceReclamation.fromApiValue(request.getSourceRole());
+        RoleSourceReclamation sourceRole = resolveAuthenticatedSourceRole(authenticatedUser, request.getSourceRole());
         TypeReclamation claimType = TypeReclamation.fromApiValue(request.getClaimType());
 
         String message = request.getMessage().trim();
@@ -61,12 +69,44 @@ public class ReclamationServiceImpl implements ReclamationService {
     @Transactional(readOnly = true)
 // Returns reclamations for the authenticated sender email.
     public List<ReclamationResponse> getCurrentUserReclamations() {
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
+        requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
+
         String authenticatedEmail = currentUserService.getAuthenticatedEmail();
 
         return reclamationRepository.findBySenderEmailIgnoreCaseOrderByCreatedAtDesc(authenticatedEmail)
                 .stream()
                 .map(reclamationMapper::toResponse)
                 .toList();
+    }
+
+// Requires the matching assistant permission before shared reclamation actions.
+    private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
+        if (!(authenticatedUser instanceof Assistant assistant)) {
+            return;
+        }
+
+        if (!assistant.getPermissions().contains(permission)) {
+            throw new UnauthorizedException("Assistant permission is required for reclamation management.");
+        }
+    }
+
+// Resolves the persisted source role from the authenticated account and rejects mismatches.
+    private RoleSourceReclamation resolveAuthenticatedSourceRole(Utilisateur authenticatedUser, String requestedSourceRole) {
+        RoleSourceReclamation authenticatedSourceRole = switch (authenticatedUser.getRole()) {
+            case PATIENT -> RoleSourceReclamation.PATIENT;
+            case PHARMACIEN -> RoleSourceReclamation.PHARMACIEN;
+            case ASSISTANT -> RoleSourceReclamation.ASSISTANT;
+            default -> throw new UnauthorizedException("Current role is not allowed to create reclamations.");
+        };
+
+        RoleSourceReclamation requestedRole = RoleSourceReclamation.fromApiValue(requestedSourceRole);
+
+        if (requestedRole != authenticatedSourceRole) {
+            throw new BadRequestException("sourceRole must match authenticated user role");
+        }
+
+        return authenticatedSourceRole;
     }
 
 // Applies conditional validation for custom claim type field.

@@ -59,7 +59,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/qr-code").permitAll()
                 .requestMatchers("/api/pharmacie/register").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                .requestMatchers("/uploads/staff/**", "/uploads/users/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .requestMatchers("/api/pharmacien/**").hasRole("PHARMACIEN")

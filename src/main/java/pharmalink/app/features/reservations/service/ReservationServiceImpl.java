@@ -1,5 +1,6 @@
 package pharmalink.app.features.reservations.service;
 
+import java.util.EnumSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -7,9 +8,11 @@ import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
+import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.comptes.model.Patient;
+import pharmalink.app.domain.comptes.model.PermissionAssistant;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
@@ -35,6 +38,18 @@ import pharmalink.app.security.CurrentUserService;
 @RequiredArgsConstructor
 // Implements reservation lifecycle operations with role-based access.
 public class ReservationServiceImpl implements ReservationService {
+
+    private static final EnumSet<StatutReservation> PATIENT_ALLOWED_STATUSES =
+            EnumSet.of(StatutReservation.CANCELLED);
+    private static final EnumSet<StatutReservation> PATIENT_CANCELLABLE_STATUSES =
+            EnumSet.of(StatutReservation.PENDING, StatutReservation.CONFIRMED);
+    private static final EnumSet<StatutReservation> STAFF_ALLOWED_STATUSES =
+            EnumSet.of(
+                    StatutReservation.CONFIRMED,
+                    StatutReservation.REFUSED,
+                    StatutReservation.EXPIRED,
+                    StatutReservation.RETRIEVED
+            );
 
     private final ReservationRepository reservationRepository;
     private final PharmacieRepository pharmacieRepository;
@@ -105,7 +120,10 @@ public class ReservationServiceImpl implements ReservationService {
 
         List<Reservation> reservations = switch (role) {
             case PATIENT -> reservationRepository.findAllByPatientIdWithDetails(requirePatient(authenticatedUser).getId());
-            case PHARMACIEN, ASSISTANT -> reservationRepository.findAllByPharmacieIdWithDetails(resolvePharmacieId(authenticatedUser));
+            case PHARMACIEN, ASSISTANT -> {
+                requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RESERVATIONS);
+                yield reservationRepository.findAllByPharmacieIdWithDetails(resolvePharmacieId(authenticatedUser));
+            }
             default -> throw new UnauthorizedException("Current role is not allowed to list reservations.");
         };
 
@@ -135,8 +153,10 @@ public class ReservationServiceImpl implements ReservationService {
         Long parsedReservationId = parseIdentifier(reservationId, "reservationId");
 
         Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
-
         StatutReservation newStatus = StatutReservation.fromApiValue(request.getStatus());
+
+        validateStatusUpdate(authenticatedUser.getRole(), reservation, newStatus);
+
         reservation.setStatus(newStatus);
 
         Reservation updatedReservation = reservationRepository.save(reservation);
@@ -156,6 +176,39 @@ public class ReservationServiceImpl implements ReservationService {
         );
 
         return reservationMapper.toResponse(updatedReservation);
+    }
+
+// Applies role-based reservation status rules before persistence.
+    private void validateStatusUpdate(Role role, Reservation reservation, StatutReservation newStatus) {
+        if (role == Role.PATIENT) {
+            validatePatientStatusUpdate(reservation, newStatus);
+            return;
+        }
+
+        if (role == Role.PHARMACIEN || role == Role.ASSISTANT) {
+            validateStaffStatusUpdate(newStatus);
+            return;
+        }
+
+        throw new UnauthorizedException("Current role is not allowed to update reservation status.");
+    }
+
+// Allows patients to cancel only reservations that are still actionable.
+    private void validatePatientStatusUpdate(Reservation reservation, StatutReservation newStatus) {
+        if (!PATIENT_ALLOWED_STATUSES.contains(newStatus)) {
+            throw new BadRequestException("Patients can only cancel their reservations.");
+        }
+
+        if (!PATIENT_CANCELLABLE_STATUSES.contains(reservation.getStatus())) {
+            throw new BadRequestException("This reservation can no longer be cancelled by the patient.");
+        }
+    }
+
+// Limits pharmacy staff to operational statuses handled by the pharmacy.
+    private void validateStaffStatusUpdate(StatutReservation newStatus) {
+        if (!STAFF_ALLOWED_STATUSES.contains(newStatus)) {
+            throw new BadRequestException("Pharmacy staff cannot set this reservation status.");
+        }
     }
 
 // Parses and validates numeric identifiers from string request fields.
@@ -179,9 +232,12 @@ public class ReservationServiceImpl implements ReservationService {
             case PATIENT -> reservationRepository
                     .findByIdAndPatientIdWithDetails(reservationId, requirePatient(authenticatedUser).getId())
                     .orElseThrow(() -> new ResourceNotFoundException("Reservation not found with id: " + rawReservationId));
-            case PHARMACIEN, ASSISTANT -> reservationRepository
-                    .findByIdAndPharmacieIdWithDetails(reservationId, resolvePharmacieId(authenticatedUser))
-                    .orElseThrow(() -> new ResourceNotFoundException("Reservation not found with id: " + rawReservationId));
+            case PHARMACIEN, ASSISTANT -> {
+                requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RESERVATIONS);
+                yield reservationRepository
+                        .findByIdAndPharmacieIdWithDetails(reservationId, resolvePharmacieId(authenticatedUser))
+                        .orElseThrow(() -> new ResourceNotFoundException("Reservation not found with id: " + rawReservationId));
+            }
             default -> throw new UnauthorizedException("Current role is not allowed to access reservation details.");
         };
     }
@@ -202,6 +258,16 @@ public class ReservationServiceImpl implements ReservationService {
             throw new UnauthorizedException("A pharmacy-linked account is required for this operation.");
         }
         return employePharmacie.getPharmacie().getId();
+    }
+
+// Requires the matching assistant permission before shared pharmacy actions.
+    private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
+        if (!(authenticatedUser instanceof Assistant assistant)
+                || assistant.getPermissions().contains(permission)) {
+            return;
+        }
+
+        throw new UnauthorizedException("Assistant permission is required for reservation management.");
     }
 
 // Validates hasOrdonnance/imageUrl consistency for reservation creation.
