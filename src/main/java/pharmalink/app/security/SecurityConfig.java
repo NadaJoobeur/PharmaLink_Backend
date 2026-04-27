@@ -66,7 +66,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/assistant/**").hasRole("ASSISTANT")
                 .requestMatchers("/api/staff/**").hasAnyRole("PHARMACIEN", "ASSISTANT")
                 .requestMatchers("/api/medications/**", "/api/reservations/**", "/api/notifications/**")
-                    .hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
+                    .hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT", "ADMIN")
                 .requestMatchers("/api/reclamations/**").hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
 
                 // Tout le reste des endpoints necessite une authentification mais pas de role specifique.

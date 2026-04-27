@@ -119,6 +119,8 @@ public class ReservationServiceImpl implements ReservationService {
                 yield reservationRepository.findAllByPharmacieIdWithDetails(
                         resoudrePharmacieId(utilisateurConnecte));
             }
+            // L'admin voit toutes les réservations du système sans restriction de scope.
+            case ADMIN -> reservationRepository.findAllWithDetails();
             default -> throw new UnauthorizedException(
                     "Ce rôle n'est pas autorisé à lister les réservations.");
         };
@@ -186,7 +188,8 @@ public class ReservationServiceImpl implements ReservationService {
             validerTransitionPatient(reservation, nouveauStatut);
             return;
         }
-        if (role == Role.PHARMACIEN || role == Role.ASSISTANT) {
+        if (role == Role.PHARMACIEN || role == Role.ASSISTANT || role == Role.ADMIN) {
+            // L'admin applique les mêmes règles de transition que le pharmacien.
             validerTransitionStaff(reservation, nouveauStatut);
             return;
         }
@@ -312,7 +315,7 @@ public class ReservationServiceImpl implements ReservationService {
                     .findByIdAndPatientIdWithDetails(
                             reservationId, exigerPatient(utilisateurConnecte).getId())
                     .orElseThrow(() -> new ResourceNotFoundException(
-                            "Réservation introuvable avec l'identifiant : " + idBrut));
+                            "Réservation introuvable : " + idBrut));
 
             case PHARMACIEN, ASSISTANT -> {
                 exigerPermissionAssistantSiNecessaire(utilisateurConnecte, PermissionAssistant.RESERVATIONS);
@@ -320,8 +323,14 @@ public class ReservationServiceImpl implements ReservationService {
                         .findByIdAndPharmacieIdWithDetails(
                                 reservationId, resoudrePharmacieId(utilisateurConnecte))
                         .orElseThrow(() -> new ResourceNotFoundException(
-                                "Réservation introuvable avec l'identifiant : " + idBrut));
+                                "Réservation introuvable : " + idBrut));
             }
+
+            // L'admin accède à n'importe quelle réservation sans restriction de scope.
+            case ADMIN -> reservationRepository
+                    .findByIdWithDetails(reservationId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Réservation introuvable : " + idBrut));
 
             default -> throw new UnauthorizedException(
                     "Ce rôle n'est pas autorisé à accéder aux détails d'une réservation.");

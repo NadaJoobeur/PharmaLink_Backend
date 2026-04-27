@@ -31,26 +31,25 @@ public class ReservationMapper {
         Patient patient = reservation.getPatient();
 
         return ReservationResponse.builder()
-                .reservationId(reservation.getId())
-                .pharmacyId(reservation.getPharmacie().getId())
-                .pharmacyName(reservation.getPharmacie().getNom())
-                // Informations de contact du patient — affichées dans la vue pharmacie.
-                .patientName(patient.getPrenom() + " " + patient.getNom())
-                .patientPhone(patient.getTelephone())
-                .patientEmail(patient.getEmail())
-                .status(reservation.getStatus().toApiValue())
-                .hasOrdonnance(reservation.getHasOrdonnance())
-                .ordonnanceId(reservation.getOrdonnance() == null ? null : reservation.getOrdonnance().getId())
-                .ordonnanceImageUrl(reservation.getOrdonnance() == null ? null : reservation.getOrdonnance().getImageUrl())
-                .createdAt(reservation.getCreatedAt())
-                .updatedAt(reservation.getUpdatedAt())
-                .expiresAt(reservation.getExpiresAt())
-                // Champs métier pharmacie — null jusqu'à l'action correspondante.
-                .confirmedAt(reservation.getConfirmedAt())
-                .refusalReason(reservation.getRefusalReason())
-                .statusHistory(historique)
-                .medications(items)
-                .build();
+            .reservationId(reservation.getId())
+            .pharmacyId(reservation.getPharmacie().getId())
+            .pharmacyName(reservation.getPharmacie().getNom())
+            .pharmacyCity(reservation.getPharmacie().getVille()) // ← ligne ajoutée
+            .patientName(patient.getPrenom() + " " + patient.getNom())
+            .patientPhone(patient.getTelephone())
+            .patientEmail(patient.getEmail())
+            .status(reservation.getStatus().toApiValue())
+            .hasOrdonnance(reservation.getHasOrdonnance())
+            .ordonnanceId(reservation.getOrdonnance() == null ? null : reservation.getOrdonnance().getId())
+            .ordonnanceImageUrl(reservation.getOrdonnance() == null ? null : reservation.getOrdonnance().getImageUrl())
+            .createdAt(reservation.getCreatedAt())
+            .updatedAt(reservation.getUpdatedAt())
+            .expiresAt(reservation.getExpiresAt())
+            .confirmedAt(reservation.getConfirmedAt())
+            .refusalReason(reservation.getRefusalReason())
+            .statusHistory(historique)
+            .medications(items)
+            .build();
     }
 
     /**
