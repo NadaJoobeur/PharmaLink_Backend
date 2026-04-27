@@ -3,6 +3,7 @@ package pharmalink.app.features.notifications.controller;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,5 +30,17 @@ public class NotificationController {
 // Marks one notification as read.
     public ResponseEntity<NotificationResponse> markAsRead(@PathVariable String id) {
         return ResponseEntity.ok(notificationService.markAsRead(id));
+    }
+
+    @PatchMapping("/read-all")
+// Marks all notifications as read.
+    public ResponseEntity<List<NotificationResponse>> markAllAsRead() {
+        return ResponseEntity.ok(notificationService.markAllAsRead());
+    }
+
+    @DeleteMapping("/{id}")
+// Deletes one notification for current authenticated user.
+    public ResponseEntity<List<NotificationResponse>> delete(@PathVariable String id) {
+        return ResponseEntity.ok(notificationService.deleteNotification(id));
     }
 }

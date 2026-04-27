@@ -11,6 +11,9 @@ public interface ReclamationRepository extends JpaRepository<Reclamation, Long> 
 
 // Returns reclamations by sender email ordered from newest to oldest.
     List<Reclamation> findBySenderEmailIgnoreCaseOrderByCreatedAtDesc(String senderEmail);
+
+// Returns all reclamations ordered from newest to oldest.
+    List<Reclamation> findAllByOrderByCreatedAtDesc();
 }
 
 
