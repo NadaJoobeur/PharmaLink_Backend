@@ -224,7 +224,6 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
         pharmacie.setNom(name);
         pharmacie.setTelephone(phone);
         pharmacie.setHoraires(schedule);
-        pharmacie.setEstOuvert(open);
         pharmacie.setNumeroBatiment(buildingNumber);
         pharmacie.setRue(street);
         pharmacie.setVille(city);

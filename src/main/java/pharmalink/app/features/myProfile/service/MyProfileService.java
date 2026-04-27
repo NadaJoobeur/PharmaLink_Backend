@@ -11,6 +11,9 @@ public interface MyProfileService {
     // Retourne les informations personnelles de l utilisateur connecte.
     MyProfileResponse getCurrentProfile(String email);
 
+    // Retourne la photo de profil de l utilisateur connecte.
+    ProfilePhotoContent getCurrentProfilePhoto(String email);
+
     // Met a jour les informations personnelles de l utilisateur connecte.
     MyProfileResponse updateCurrentProfile(String email, UpdateMyProfileRequest request);
 

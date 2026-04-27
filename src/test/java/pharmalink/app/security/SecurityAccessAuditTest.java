@@ -160,6 +160,7 @@ class SecurityAccessAuditTest {
     @Test
     void protectedRoutesRejectRequestsWithoutToken() throws Exception {
         assertRejectedWithoutToken(mockMvc.perform(get("/api/admin/users")));
+        assertRejectedWithoutToken(mockMvc.perform(get("/api/admin/users/1/photo")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/admin/medicaments")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/auth/me")));
         assertRejectedWithoutToken(mockMvc.perform(post("/api/auth/logout")));

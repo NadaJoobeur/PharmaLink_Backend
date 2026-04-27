@@ -64,7 +64,6 @@ public class PharmacieServiceImpl implements PharmacieService {
         pharmacie.setNom(request.getNom());
         pharmacie.setTelephone(request.getTelephone());
         pharmacie.setHoraires(request.getHoraires());
-        pharmacie.setEstOuvert(false);
 
         pharmacie.setNumeroBatiment(request.getNumeroBatiment());
         pharmacie.setRue(request.getRue());

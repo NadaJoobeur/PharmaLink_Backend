@@ -2,6 +2,8 @@ package pharmalink.app.features.myProfile.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -19,6 +21,7 @@ import pharmalink.app.features.myProfile.dto.ChangeMyPasswordRequest;
 import pharmalink.app.features.myProfile.dto.MyProfileResponse;
 import pharmalink.app.features.myProfile.dto.UpdateMyProfileRequest;
 import pharmalink.app.features.myProfile.service.MyProfileService;
+import pharmalink.app.features.myProfile.service.ProfilePhotoContent;
 
 // Expose les endpoints REST du profil personnel pour l utilisateur connecte.
 @RestController
@@ -35,6 +38,22 @@ public class MyProfileController {
         return ResponseEntity.ok(
                 myProfileService.getCurrentProfile(authentication.getName())
         );
+    }
+
+    // Retourne la photo de profil de l utilisateur actuellement connecte.
+    @GetMapping("/photo")
+    public ResponseEntity<Resource> getCurrentProfilePhoto(Authentication authentication) {
+        ProfilePhotoContent photoContent = myProfileService.getCurrentProfilePhoto(authentication.getName());
+
+        return ResponseEntity.ok()
+                .contentType(photoContent.mediaType())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + photoContent.fileName() + "\""
+                )
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .body(photoContent.resource());
     }
 
     // Met a jour les informations personnelles modifiables de l utilisateur connecte.

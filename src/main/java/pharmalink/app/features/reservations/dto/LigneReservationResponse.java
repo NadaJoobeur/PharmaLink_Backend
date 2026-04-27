@@ -10,6 +10,7 @@ public class LigneReservationResponse {
 
     private Long medicationId;
     private String medicationName;
+    private String dosage;
     private Integer quantity;
 }
 

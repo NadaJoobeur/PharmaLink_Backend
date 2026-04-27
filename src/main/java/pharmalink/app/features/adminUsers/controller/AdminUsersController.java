@@ -2,6 +2,8 @@ package pharmalink.app.features.adminUsers.controller;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -20,6 +22,7 @@ import pharmalink.app.features.adminUsers.dto.CreateManagedUserRequest;
 import pharmalink.app.features.adminUsers.dto.UpdateAdminUserRequest;
 import pharmalink.app.features.adminUsers.service.AdminUsersService;
 import pharmalink.app.features.auth.dto.MessageResponse;
+import pharmalink.app.features.myProfile.service.ProfilePhotoContent;
 
 import java.util.List;
 
@@ -62,6 +65,24 @@ public class AdminUsersController {
         return ResponseEntity.ok(
                 adminUsersService.getUserDetail(authentication.getName(), id)
         );
+    }
+
+    @GetMapping("/{id}/photo")
+    public ResponseEntity<Resource> getUserPhoto(
+            @PathVariable Long id,
+            Authentication authentication
+    ) {
+        ProfilePhotoContent photoContent = adminUsersService.getUserPhoto(authentication.getName(), id);
+
+        return ResponseEntity.ok()
+                .contentType(photoContent.mediaType())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + photoContent.fileName() + "\""
+                )
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .body(photoContent.resource());
     }
 
     @PutMapping("/{id}")

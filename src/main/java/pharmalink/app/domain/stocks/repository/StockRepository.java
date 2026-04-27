@@ -3,6 +3,7 @@ package pharmalink.app.domain.stocks.repository;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -10,6 +11,7 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import pharmalink.app.domain.stocks.model.Stock;
+import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 
 @Repository
 // Provides stock queries used by pharmacy management and patient search.
@@ -50,6 +52,17 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
             @Param("pharmacyIds") Collection<Long> pharmacyIds,
             @Param("medicationIds") Collection<Long> medicationIds
     );
+
+    // Returns medication ids that are currently available in at least one active pharmacy.
+    @Query("""
+            select distinct m.id
+            from Stock s
+            join s.pharmacie p
+            join s.medicament m
+            where s.quantite > 0
+              and p.statut = :activeStatus
+            """)
+    Set<Long> findAvailableMedicationIdsInActivePharmacies(@Param("activeStatus") StatutPharmacie activeStatus);
 
     // Checks whether one pharmacy already has a stock row for one medication.
     boolean existsByPharmacieIdAndMedicamentId(Long pharmacieId, Long medicamentId);

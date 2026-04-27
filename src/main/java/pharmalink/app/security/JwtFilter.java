@@ -6,6 +6,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -19,6 +21,8 @@ import pharmalink.app.shared.jwt.JwtUtil;
 @RequiredArgsConstructor
 // Intercepte chaque requete pour extraire et valider le JWT fourni.
 public class JwtFilter extends OncePerRequestFilter {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(JwtFilter.class);
 
     private final JwtUtil jwtUtil;
     private final UserDetailsServiceImpl userDetailsService;
@@ -45,20 +49,23 @@ public class JwtFilter extends OncePerRequestFilter {
 
             if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
                 if (!jwtUtil.isTokenValid(token, email)) {
-                    filterChain.doFilter(request, response);
+                    LOGGER.warn("Rejected JWT for {} because token validation failed.", request.getRequestURI());
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid authentication token.");
                     return;
                 }
 
                 if (jwtUtil.isTempToken(token)) {
-                    filterChain.doFilter(request, response);
+                    LOGGER.warn("Rejected temporary token on protected endpoint {}.", request.getRequestURI());
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Temporary token cannot access this endpoint.");
                     return;
                 }
 
                 UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
                 if (!userDetails.isEnabled() || !userDetails.isAccountNonLocked()) {
+                    LOGGER.warn("Rejected JWT for {} because the account is inactive or suspended.", email);
                     SecurityContextHolder.clearContext();
-                    filterChain.doFilter(request, response);
+                    response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Account is inactive or suspended.");
                     return;
                 }
 
@@ -76,7 +83,15 @@ public class JwtFilter extends OncePerRequestFilter {
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             }
         } catch (Exception exception) {
+            LOGGER.warn(
+                    "Failed to authenticate JWT on {}: {}",
+                    request.getRequestURI(),
+                    exception.getMessage(),
+                    exception
+            );
             SecurityContextHolder.clearContext();
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid authentication token.");
+            return;
         }
 
         filterChain.doFilter(request, response);

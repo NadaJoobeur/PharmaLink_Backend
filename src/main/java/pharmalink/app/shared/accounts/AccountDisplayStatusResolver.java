@@ -3,6 +3,7 @@ package pharmalink.app.shared.accounts;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.comptes.model.AccountDisplayStatus;
 import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.comptes.model.StatutAssistant;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 import pharmalink.app.domain.comptes.model.Utilisateur;
@@ -20,6 +21,12 @@ public class AccountDisplayStatusResolver {
         }
 
         if (utilisateur.getStatut() == StatutUtilisateur.SUSPENDED) {
+            return AccountDisplayStatus.SUSPENDU;
+        }
+
+        if (utilisateur instanceof EmployePharmacie employePharmacie
+                && employePharmacie.getPharmacie() != null
+                && employePharmacie.getPharmacie().getStatut() == StatutPharmacie.SUSPENDUE) {
             return AccountDisplayStatus.SUSPENDU;
         }
 

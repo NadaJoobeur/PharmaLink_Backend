@@ -37,6 +37,8 @@ import pharmalink.app.features.adminUsers.dto.PasswordMode;
 import pharmalink.app.features.adminUsers.dto.UpdateAdminUserRequest;
 import pharmalink.app.features.adminUsers.mapper.AdminUsersMapper;
 import pharmalink.app.features.auth.dto.MessageResponse;
+import pharmalink.app.features.myProfile.service.ProfilePhotoContent;
+import pharmalink.app.features.myProfile.service.ProfilePhotoStorageService;
 import pharmalink.app.shared.mail.EmailService;
 
 import java.time.LocalDateTime;
@@ -58,6 +60,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     private final AdminUsersMapper adminUsersMapper;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
+    private final ProfilePhotoStorageService profilePhotoStorageService;
     private static final String ADMIN_CREATED_PHARMACY_TEXT_PLACEHOLDER = "A_COMPLETER";
     private static final int ADMIN_CREATED_PHARMACY_CODE_POSTAL_PLACEHOLDER = 0;
 
@@ -89,6 +92,18 @@ public class AdminUsersServiceImpl implements AdminUsersService {
                 ));
 
         return adminUsersMapper.toDetail(utilisateur, resolveLinkedPharmacien(utilisateur));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    // Charge la photo de profil d un utilisateur visible par l administrateur.
+    public ProfilePhotoContent getUserPhoto(String currentAdminEmail, Long userId) {
+        Utilisateur utilisateur = utilisateurRepository.findByIdAndEmailNot(userId, currentAdminEmail)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Utilisateur introuvable avec l id : " + userId
+                ));
+
+        return profilePhotoStorageService.loadProfilePhoto(utilisateur.getPhotoPath());
     }
 
     // Met a jour un utilisateur gerable par l admin puis retourne son detail.
@@ -580,7 +595,6 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         pharmacie.setNom(request.getPharmacyName().trim());
         pharmacie.setTelephone(null);
         pharmacie.setHoraires(null);
-        pharmacie.setEstOuvert(false);
         pharmacie.setNumeroBatiment(ADMIN_CREATED_PHARMACY_TEXT_PLACEHOLDER);
         pharmacie.setRue(null);
         pharmacie.setVille(null);

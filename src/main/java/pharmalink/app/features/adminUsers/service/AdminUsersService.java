@@ -12,6 +12,7 @@ import pharmalink.app.features.adminUsers.dto.CreateManagedPharmacienWithNewPhar
 import pharmalink.app.features.adminUsers.dto.CreateManagedUserRequest;
 import pharmalink.app.features.adminUsers.dto.UpdateAdminUserRequest;
 import pharmalink.app.features.auth.dto.MessageResponse;
+import pharmalink.app.features.myProfile.service.ProfilePhotoContent;
 
 import java.util.List;
 
@@ -21,6 +22,8 @@ public interface AdminUsersService {
     AdminUsersListResponse getUsers(String currentAdminEmail, String search, Role role, StatutUtilisateur statut);
 
     AdminUserDetailResponse getUserDetail(String currentAdminEmail, Long userId);
+
+    ProfilePhotoContent getUserPhoto(String currentAdminEmail, Long userId);
 
     AdminUserDetailResponse updateUser(String currentAdminEmail, Long userId, UpdateAdminUserRequest request);
 

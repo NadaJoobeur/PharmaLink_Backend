@@ -1,17 +1,21 @@
 package pharmalink.app.features.recherchepharmacies.mapper;
 
 import java.util.List;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
+import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.features.recherchepharmacies.dto.DisponibiliteMedicamentPharmacieResponse;
 import pharmalink.app.features.recherchepharmacies.dto.RecherchePharmaciesResponse;
+import pharmalink.app.shared.pharmacy.PharmacyOpeningStatusResolver;
 
 @Component
+@RequiredArgsConstructor
 // Maps pharmacy entities and stock details to search response DTOs.
 public class RecherchePharmaciesMapper {
 
-// Converts one pharmacy and computed metadata into API response shape.
+    private final PharmacyOpeningStatusResolver pharmacyOpeningStatusResolver;
+
     public RecherchePharmaciesResponse toResponse(
             Pharmacie pharmacie,
             double distanceKm,
@@ -25,8 +29,9 @@ public class RecherchePharmaciesMapper {
                 pharmacie.getVille(),
                 pharmacie.getPays()
         );
-        
-        // Converts one pharmacy and its stock availability into the patient search response.
+
+        boolean openNow = pharmacyOpeningStatusResolver.isOpenNow(pharmacie.getHoraires());
+
         List<DisponibiliteMedicamentPharmacieResponse> medications = stocks.stream()
                 .map(stock -> DisponibiliteMedicamentPharmacieResponse.builder()
                         .medicationId(stock.getMedicament().getId())
@@ -44,12 +49,10 @@ public class RecherchePharmaciesMapper {
                 .address(address)
                 .latitude(pharmacie.getLatitude())
                 .longitude(pharmacie.getLongitude())
-                .open(pharmacie.getEstOuvert())
+                .open(openNow)
                 .hours(pharmacie.getHoraires())
                 .distanceKm(distanceKm)
                 .medications(medications)
                 .build();
     }
 }
-
-

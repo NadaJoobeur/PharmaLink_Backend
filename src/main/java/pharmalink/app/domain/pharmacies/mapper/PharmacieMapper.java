@@ -23,7 +23,6 @@ public class PharmacieMapper {
                 .nom(pharmacie.getNom())
                 .telephone(pharmacie.getTelephone())
                 .horaires(pharmacie.getHoraires())
-                .estOuvert(pharmacie.getEstOuvert())
                 .numeroBatiment(pharmacie.getNumeroBatiment())
                 .rue(pharmacie.getRue())
                 .ville(pharmacie.getVille())

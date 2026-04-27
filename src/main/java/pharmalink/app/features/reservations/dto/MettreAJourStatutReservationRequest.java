@@ -6,11 +6,14 @@ import lombok.Setter;
 
 @Getter
 @Setter
-// Represents reservation status update payload.
+// Corps de la requête PATCH pour mettre à jour le statut d'une réservation.
 public class MettreAJourStatutReservationRequest {
 
-    @NotBlank(message = "status is required")
+    @NotBlank(message = "status est obligatoire")
     private String status;
+
+    // Obligatoire uniquement lorsque status = "refused".
+    // La validation conditionnelle est assurée dans le service, pas ici,
+    // car @NotBlank s'appliquerait à tous les statuts ce qui est incorrect.
+    private String refusalReason;
 }
-
-

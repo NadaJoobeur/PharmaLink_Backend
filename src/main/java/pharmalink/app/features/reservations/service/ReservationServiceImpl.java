@@ -1,6 +1,6 @@
 package pharmalink.app.features.reservations.service;
 
-import java.util.EnumSet;
+import java.time.LocalDateTime;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -10,46 +10,37 @@ import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.domain.comptes.model.EmployePharmacie;
-import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.comptes.model.Patient;
 import pharmalink.app.domain.comptes.model.PermissionAssistant;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
+import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
-import pharmalink.app.domain.notifications.model.TypeNotification;
 import pharmalink.app.domain.notifications.model.NotificationPatient;
+import pharmalink.app.domain.notifications.model.TypeNotification;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
 import pharmalink.app.domain.ordonnances.model.Ordonnance;
 import pharmalink.app.domain.ordonnances.model.StatutOrdonnance;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
-import pharmalink.app.domain.reservations.model.Reservation;
 import pharmalink.app.domain.reservations.model.LigneReservation;
+import pharmalink.app.domain.reservations.model.Reservation;
 import pharmalink.app.domain.reservations.model.StatutReservation;
 import pharmalink.app.domain.reservations.repository.ReservationRepository;
 import pharmalink.app.features.reservations.dto.CreerReservationMedicamentRequest;
 import pharmalink.app.features.reservations.dto.CreerReservationRequest;
-import pharmalink.app.features.reservations.dto.ReservationResponse;
 import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequest;
+import pharmalink.app.features.reservations.dto.ReservationResponse;
 import pharmalink.app.features.reservations.mapper.ReservationMapper;
 import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
-// Implements reservation lifecycle operations with role-based access.
+// Implémente le cycle de vie des réservations avec contrôle d'accès par rôle.
 public class ReservationServiceImpl implements ReservationService {
 
-    private static final EnumSet<StatutReservation> PATIENT_ALLOWED_STATUSES =
-            EnumSet.of(StatutReservation.CANCELLED);
-    private static final EnumSet<StatutReservation> PATIENT_CANCELLABLE_STATUSES =
-            EnumSet.of(StatutReservation.PENDING, StatutReservation.CONFIRMED);
-    private static final EnumSet<StatutReservation> STAFF_ALLOWED_STATUSES =
-            EnumSet.of(
-                    StatutReservation.CONFIRMED,
-                    StatutReservation.REFUSED,
-                    StatutReservation.EXPIRED,
-                    StatutReservation.RETRIEVED
-            );
+    // Note : les constantes EnumSet de validation ont été déplacées dans StatutReservation
+    // sous forme de matrice de transitions — voir peutTransitionnerVersStaff() et peutTransitionnerVersPatient().
 
     private final ReservationRepository reservationRepository;
     private final PharmacieRepository pharmacieRepository;
@@ -60,14 +51,15 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-// Creates a reservation using pharmacy and medication payload data.
+    // Crée une réservation pour le patient authentifié.
     public ReservationResponse createReservation(CreerReservationRequest request) {
-        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
-        Patient patient = requirePatient(authenticatedUser);
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+        Patient patient = exigerPatient(utilisateurConnecte);
 
-        Long pharmacyId = parseIdentifier(request.getPharmacyId(), "pharmacyId");
-        Pharmacie pharmacie = pharmacieRepository.findById(pharmacyId)
-                .orElseThrow(() -> new ResourceNotFoundException("Pharmacy not found with id: " + request.getPharmacyId()));
+        Long pharmacieId = parseIdentifiant(request.getPharmacyId(), "pharmacyId");
+        Pharmacie pharmacie = pharmacieRepository.findById(pharmacieId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Pharmacie introuvable avec l'identifiant : " + request.getPharmacyId()));
 
         Reservation reservation = new Reservation();
         reservation.setPatient(patient);
@@ -76,19 +68,20 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setHasOrdonnance(hasOrdonnance);
         reservation.setStatus(StatutReservation.PENDING);
 
-        String ordonnanceImageUrl = normalizeToNull(request.getOrdonnanceImageUrl());
-        validateOrdonnancePayload(hasOrdonnance, ordonnanceImageUrl);
+        String ordonnanceImageUrl = normaliserVersNull(request.getOrdonnanceImageUrl());
+        validerPayloadOrdonnance(hasOrdonnance, ordonnanceImageUrl);
 
-        for (CreerReservationMedicamentRequest medicationRequest : request.getMedicaments()) {
-            Long medicationId = parseIdentifier(medicationRequest.getMedicamentId(), "medications[].medicationId");
-            Medicament medication = medicationRepository.findById(medicationId)
-                    .orElseThrow(() -> new ResourceNotFoundException("Medicament not found with id: " + medicationRequest.getMedicamentId()));
+        for (CreerReservationMedicamentRequest medicamentRequest : request.getMedicaments()) {
+            Long medicamentId = parseIdentifiant(
+                    medicamentRequest.getMedicamentId(), "medications[].medicationId");
+            Medicament medicament = medicationRepository.findById(medicamentId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Médicament introuvable avec l'identifiant : " + medicamentRequest.getMedicamentId()));
 
-            LigneReservation item = new LigneReservation();
-            item.setMedicament(medication);
-            item.setQuantity(medicationRequest.getQuantity());
-
-            reservation.addItem(item);
+            LigneReservation ligne = new LigneReservation();
+            ligne.setMedicament(medicament);
+            ligne.setQuantity(medicamentRequest.getQuantity());
+            reservation.addItem(ligne);
         }
 
         if (hasOrdonnance) {
@@ -100,222 +93,314 @@ public class ReservationServiceImpl implements ReservationService {
             reservation.setOrdonnance(ordonnance);
         }
 
-        Reservation savedReservation = reservationRepository.save(reservation);
-        createNotification(
-            patient,
-                savedReservation.getId(),
-                "réservation créée",
-                "Votre réservation #" + savedReservation.getId() + " est en attente de confirmation."
+        Reservation reservationSauvegardee = reservationRepository.save(reservation);
+        creerNotification(
+                patient,
+                reservationSauvegardee.getId(),
+                "Réservation créée",
+                "Votre réservation #" + reservationSauvegardee.getId() + " est en attente de confirmation."
         );
 
-        return reservationMapper.toResponse(savedReservation);
+        return reservationMapper.toResponse(reservationSauvegardee);
     }
 
     @Override
     @Transactional(readOnly = true)
-// Returns all reservations that belong to the authenticated patient.
+    // Retourne toutes les réservations visibles pour l'utilisateur authentifié.
     public List<ReservationResponse> getReservations() {
-        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
-        Role role = authenticatedUser.getRole();
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+        Role role = utilisateurConnecte.getRole();
 
         List<Reservation> reservations = switch (role) {
-            case PATIENT -> reservationRepository.findAllByPatientIdWithDetails(requirePatient(authenticatedUser).getId());
+            case PATIENT -> reservationRepository.findAllByPatientIdWithDetails(
+                    exigerPatient(utilisateurConnecte).getId());
             case PHARMACIEN, ASSISTANT -> {
-                requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RESERVATIONS);
-                yield reservationRepository.findAllByPharmacieIdWithDetails(resolvePharmacieId(authenticatedUser));
+                exigerPermissionAssistantSiNecessaire(utilisateurConnecte, PermissionAssistant.RESERVATIONS);
+                yield reservationRepository.findAllByPharmacieIdWithDetails(
+                        resoudrePharmacieId(utilisateurConnecte));
             }
-            default -> throw new UnauthorizedException("Current role is not allowed to list reservations.");
+            default -> throw new UnauthorizedException(
+                    "Ce rôle n'est pas autorisé à lister les réservations.");
         };
 
-        return reservations
-                .stream()
+        return reservations.stream()
                 .map(reservationMapper::toResponse)
                 .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-// Returns one reservation by id after patient ownership verification.
+    // Retourne une réservation par identifiant selon la portée de l'utilisateur connecté.
     public ReservationResponse getReservationById(String reservationId) {
-        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
-        Long parsedReservationId = parseIdentifier(reservationId, "reservationId");
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+        Long idParse = parseIdentifiant(reservationId, "reservationId");
 
-        Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
-
+        Reservation reservation = trouverReservationAccessible(idParse, utilisateurConnecte, reservationId);
         return reservationMapper.toResponse(reservation);
     }
 
     @Override
     @Transactional
-// Updates reservation status according to frontend patch payload.
-    public ReservationResponse updateStatutReservation(String reservationId, MettreAJourStatutReservationRequest request) {
-        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
-        Long parsedReservationId = parseIdentifier(reservationId, "reservationId");
+    // Met à jour le statut d'une réservation selon les règles métier et le rôle de l'utilisateur.
+    public ReservationResponse updateStatutReservation(
+            String reservationId,
+            MettreAJourStatutReservationRequest request
+    ) {
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+        Long idParse = parseIdentifiant(reservationId, "reservationId");
 
-        Reservation reservation = findAccessibleReservation(parsedReservationId, authenticatedUser, reservationId);
-        StatutReservation newStatus = StatutReservation.fromApiValue(request.getStatus());
+        Reservation reservation = trouverReservationAccessible(idParse, utilisateurConnecte, reservationId);
+        StatutReservation nouveauStatut = StatutReservation.fromApiValue(request.getStatus());
 
-        validateStatusUpdate(authenticatedUser.getRole(), reservation, newStatus);
+        // 1. Vérifie que la transition est autorisée pour ce rôle depuis le statut courant.
+        validerTransition(utilisateurConnecte.getRole(), reservation, nouveauStatut);
 
-        reservation.setStatus(newStatus);
+        // 2. Applique les champs métier liés au statut (confirmedAt, refusalReason).
+        appliquerChampsMetier(reservation, nouveauStatut, request.getRefusalReason());
 
-        Reservation updatedReservation = reservationRepository.save(reservation);
+        // 3. Applique le nouveau statut et persiste.
+        reservation.setStatus(nouveauStatut);
+        Reservation reservationMiseAJour = reservationRepository.save(reservation);
 
-        boolean isCancelled = newStatus == StatutReservation.CANCELLED;
-        String notificationTitle = isCancelled ? "réservation annulée" : "statut de réservation mis à jour";
-        String notificationMessage = isCancelled
-            ? "Votre réservation #" + updatedReservation.getId() + " a été annulée."
-            : "Le statut de votre réservation #" + updatedReservation.getId() + " est maintenant "
-                + toFrenchStatusLabel(newStatus) + ".";
-
-        createNotification(
-            updatedReservation.getPatient(),
-                updatedReservation.getId(),
-            notificationTitle,
-            notificationMessage
+        // 4. Notifie le patient.
+        creerNotification(
+                reservationMiseAJour.getPatient(),
+                reservationMiseAJour.getId(),
+                construireTitreNotification(nouveauStatut),
+                construireMessageNotification(reservationMiseAJour, nouveauStatut)
         );
 
-        return reservationMapper.toResponse(updatedReservation);
+        return reservationMapper.toResponse(reservationMiseAJour);
     }
 
-// Applies role-based reservation status rules before persistence.
-    private void validateStatusUpdate(Role role, Reservation reservation, StatutReservation newStatus) {
+    // -------------------------------------------------------------------------
+    // Validation des transitions de statut (RESA-04)
+    // -------------------------------------------------------------------------
+
+    /**
+     * Point d'entrée de validation : délègue selon le rôle de l'utilisateur connecté.
+     * La logique des transitions légales est portée par l'enum StatutReservation.
+     */
+    private void validerTransition(Role role, Reservation reservation, StatutReservation nouveauStatut) {
         if (role == Role.PATIENT) {
-            validatePatientStatusUpdate(reservation, newStatus);
+            validerTransitionPatient(reservation, nouveauStatut);
             return;
         }
-
         if (role == Role.PHARMACIEN || role == Role.ASSISTANT) {
-            validateStaffStatusUpdate(newStatus);
+            validerTransitionStaff(reservation, nouveauStatut);
             return;
         }
-
-        throw new UnauthorizedException("Current role is not allowed to update reservation status.");
+        throw new UnauthorizedException(
+                "Ce rôle n'est pas autorisé à modifier le statut d'une réservation.");
     }
 
-// Allows patients to cancel only reservations that are still actionable.
-    private void validatePatientStatusUpdate(Reservation reservation, StatutReservation newStatus) {
-        if (!PATIENT_ALLOWED_STATUSES.contains(newStatus)) {
-            throw new BadRequestException("Patients can only cancel their reservations.");
-        }
-
-        if (!PATIENT_CANCELLABLE_STATUSES.contains(reservation.getStatus())) {
-            throw new BadRequestException("This reservation can no longer be cancelled by the patient.");
-        }
-    }
-
-// Limits pharmacy staff to operational statuses handled by the pharmacy.
-    private void validateStaffStatusUpdate(StatutReservation newStatus) {
-        if (!STAFF_ALLOWED_STATUSES.contains(newStatus)) {
-            throw new BadRequestException("Pharmacy staff cannot set this reservation status.");
+    /**
+     * Valide la transition demandée par le patient.
+     * Délègue à StatutReservation.peutTransitionnerVersPatient() qui contient la matrice.
+     * Exemple de refus : tenter d'annuler une réservation déjà REFUSED ou RETRIEVED.
+     */
+    private void validerTransitionPatient(Reservation reservation, StatutReservation nouveauStatut) {
+        if (!reservation.getStatus().peutTransitionnerVersPatient(nouveauStatut)) {
+            throw new BadRequestException(
+                    "Impossible de passer au statut '" + nouveauStatut.toApiValue()
+                    + "' depuis '" + reservation.getStatus().toApiValue() + "'."
+            );
         }
     }
 
-// Parses and validates numeric identifiers from string request fields.
-    private Long parseIdentifier(String value, String fieldName) {
-        if (value == null || value.isBlank()) {
-            throw new BadRequestException(fieldName + " is required");
-        }
-
-        try {
-            return Long.valueOf(value.trim());
-        } catch (NumberFormatException exception) {
-            throw new BadRequestException(fieldName + " must be a valid numeric identifier");
+    /**
+     * Valide la transition demandée par le personnel pharmacie.
+     * Délègue à StatutReservation.peutTransitionnerVersStaff() qui contient la matrice.
+     * Exemple de refus : tenter de confirmer une réservation déjà REFUSED.
+     */
+    private void validerTransitionStaff(Reservation reservation, StatutReservation nouveauStatut) {
+        if (!reservation.getStatus().peutTransitionnerVersStaff(nouveauStatut)) {
+            throw new BadRequestException(
+                    "La transition de '" + reservation.getStatus().toApiValue()
+                    + "' vers '" + nouveauStatut.toApiValue() + "' n'est pas autorisée."
+            );
         }
     }
 
-// Resolves one reservation visible to current role and ownership scope.
-    private Reservation findAccessibleReservation(Long reservationId, Utilisateur authenticatedUser, String rawReservationId) {
-        Role role = authenticatedUser.getRole();
+    // -------------------------------------------------------------------------
+    // Logique métier de mise à jour de statut (RESA-03)
+    // -------------------------------------------------------------------------
 
-        return switch (role) {
-            case PATIENT -> reservationRepository
-                    .findByIdAndPatientIdWithDetails(reservationId, requirePatient(authenticatedUser).getId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Reservation not found with id: " + rawReservationId));
-            case PHARMACIEN, ASSISTANT -> {
-                requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RESERVATIONS);
-                yield reservationRepository
-                        .findByIdAndPharmacieIdWithDetails(reservationId, resolvePharmacieId(authenticatedUser))
-                        .orElseThrow(() -> new ResourceNotFoundException("Reservation not found with id: " + rawReservationId));
+    /**
+     * Applique les champs métier sur la réservation selon le statut entrant.
+     *
+     * - CONFIRMED  → enregistre la date de confirmation.
+     * - REFUSED    → valide et enregistre le motif de refus (obligatoire).
+     * - RETRIEVED  → confirmedAt est conservé tel quel, rien à modifier.
+     * - CANCELLED / EXPIRED → aucun champ supplémentaire.
+     */
+    private void appliquerChampsMetier(
+            Reservation reservation,
+            StatutReservation nouveauStatut,
+            String motifRefus
+    ) {
+        switch (nouveauStatut) {
+            case CONFIRMED -> {
+                LocalDateTime maintenant = LocalDateTime.now();
+                reservation.setConfirmedAt(maintenant);
+                // Expiration calculee depuis la confirmation (pas la creation) : le patient a 24h pour venir.
+                reservation.setExpiresAt(maintenant.plusHours(24));
             }
-            default -> throw new UnauthorizedException("Current role is not allowed to access reservation details.");
+
+            case REFUSED -> {
+                String motifNormalise = normaliserVersNull(motifRefus);
+                if (motifNormalise == null) {
+                    throw new BadRequestException(
+                            "refusalReason est obligatoire lorsque le statut est 'refused'.");
+                }
+                reservation.setRefusalReason(motifNormalise);
+            }
+
+            // RETRIEVED : confirmedAt reste intact — la date de confirmation initiale est conservée.
+            // CANCELLED, EXPIRED : aucun champ métier supplémentaire à renseigner.
+            default -> { /* rien à faire */ }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Notifications
+    // -------------------------------------------------------------------------
+
+    // Retourne un titre de notification lisible selon le statut appliqué.
+    private String construireTitreNotification(StatutReservation statut) {
+        return switch (statut) {
+            case CONFIRMED -> "Réservation confirmée";
+            case REFUSED   -> "Réservation refusée";
+            case RETRIEVED -> "Médicaments récupérés";
+            case EXPIRED   -> "Réservation expirée";
+            case CANCELLED -> "Réservation annulée";
+            default        -> "Statut de réservation mis à jour";
         };
     }
 
-// Verifies user role and returns patient instance.
-    private Patient requirePatient(Utilisateur authenticatedUser) {
-        if (authenticatedUser.getRole() != Role.PATIENT || !(authenticatedUser instanceof Patient patient)) {
-            throw new UnauthorizedException("Only patients can perform this operation.");
+    // Construit le message de notification patient selon le statut — inclut le motif si REFUSED.
+    private String construireMessageNotification(Reservation reservation, StatutReservation statut) {
+        Long id = reservation.getId();
+        return switch (statut) {
+            case CONFIRMED -> "Votre réservation #" + id + " a été confirmée par la pharmacie.";
+            case REFUSED   -> {
+                String motif = reservation.getRefusalReason();
+                String base  = "Votre réservation #" + id + " a été refusée par la pharmacie.";
+                yield (motif != null && !motif.isBlank()) ? base + " Motif : " + motif : base;
+            }
+            case RETRIEVED -> "Vous avez récupéré vos médicaments pour la réservation #" + id + ".";
+            case EXPIRED   -> "Votre réservation #" + id + " a expiré.";
+            case CANCELLED -> "Votre réservation #" + id + " a été annulée.";
+            default        -> "Le statut de votre réservation #" + id + " a été mis à jour.";
+        };
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers partagés
+    // -------------------------------------------------------------------------
+
+    // Trouve une réservation accessible selon la portée du rôle connecté.
+    private Reservation trouverReservationAccessible(
+            Long reservationId,
+            Utilisateur utilisateurConnecte,
+            String idBrut
+    ) {
+        Role role = utilisateurConnecte.getRole();
+
+        return switch (role) {
+            case PATIENT -> reservationRepository
+                    .findByIdAndPatientIdWithDetails(
+                            reservationId, exigerPatient(utilisateurConnecte).getId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "Réservation introuvable avec l'identifiant : " + idBrut));
+
+            case PHARMACIEN, ASSISTANT -> {
+                exigerPermissionAssistantSiNecessaire(utilisateurConnecte, PermissionAssistant.RESERVATIONS);
+                yield reservationRepository
+                        .findByIdAndPharmacieIdWithDetails(
+                                reservationId, resoudrePharmacieId(utilisateurConnecte))
+                        .orElseThrow(() -> new ResourceNotFoundException(
+                                "Réservation introuvable avec l'identifiant : " + idBrut));
+            }
+
+            default -> throw new UnauthorizedException(
+                    "Ce rôle n'est pas autorisé à accéder aux détails d'une réservation.");
+        };
+    }
+
+    // Vérifie que l'utilisateur est bien un patient et retourne l'instance typée.
+    private Patient exigerPatient(Utilisateur utilisateurConnecte) {
+        if (utilisateurConnecte.getRole() != Role.PATIENT
+                || !(utilisateurConnecte instanceof Patient patient)) {
+            throw new UnauthorizedException("Seul un patient peut effectuer cette opération.");
         }
         return patient;
     }
 
-// Resolves the pharmacy identifier from authenticated pharmacy staff account.
-    private Long resolvePharmacieId(Utilisateur authenticatedUser) {
-        if (!(authenticatedUser instanceof EmployePharmacie employePharmacie)
-                || employePharmacie.getPharmacie() == null
-                || employePharmacie.getPharmacie().getId() == null) {
-            throw new UnauthorizedException("A pharmacy-linked account is required for this operation.");
+    // Résout l'identifiant de la pharmacie depuis le compte d'un employé connecté.
+    private Long resoudrePharmacieId(Utilisateur utilisateurConnecte) {
+        if (!(utilisateurConnecte instanceof EmployePharmacie employe)
+                || employe.getPharmacie() == null
+                || employe.getPharmacie().getId() == null) {
+            throw new UnauthorizedException(
+                    "Un compte lié à une pharmacie est requis pour cette opération.");
         }
-        return employePharmacie.getPharmacie().getId();
+        return employe.getPharmacie().getId();
     }
 
-// Requires the matching assistant permission before shared pharmacy actions.
-    private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
-        if (!(authenticatedUser instanceof Assistant assistant)
+    // Exige la permission assistant avant toute action pharmacie si l'utilisateur est assistant.
+    private void exigerPermissionAssistantSiNecessaire(
+            Utilisateur utilisateurConnecte,
+            PermissionAssistant permission
+    ) {
+        if (!(utilisateurConnecte instanceof Assistant assistant)
                 || assistant.getPermissions().contains(permission)) {
             return;
         }
-
-        throw new UnauthorizedException("Assistant permission is required for reservation management.");
+        throw new UnauthorizedException(
+                "La permission assistant est requise pour la gestion des réservations.");
     }
 
-// Validates hasOrdonnance/imageUrl consistency for reservation creation.
-    private void validateOrdonnancePayload(boolean hasOrdonnance, String ordonnanceImageUrl) {
+    // Valide la cohérence hasOrdonnance / ordonnanceImageUrl à la création.
+    private void validerPayloadOrdonnance(boolean hasOrdonnance, String ordonnanceImageUrl) {
         if (hasOrdonnance && ordonnanceImageUrl == null) {
-            throw new BadRequestException("ordonnanceImageUrl is required when hasOrdonnance=true");
+            throw new BadRequestException(
+                    "ordonnanceImageUrl est obligatoire lorsque hasOrdonnance=true.");
         }
-
         if (!hasOrdonnance && ordonnanceImageUrl != null) {
-            throw new BadRequestException("ordonnanceImageUrl must be omitted when hasOrdonnance=false");
+            throw new BadRequestException(
+                    "ordonnanceImageUrl doit être absent lorsque hasOrdonnance=false.");
         }
     }
 
-// Converts blank text payload values to null.
-    private String normalizeToNull(String value) {
-        if (value == null) {
-            return null;
+    // Analyse et valide un identifiant numérique passé en tant que chaîne.
+    private Long parseIdentifiant(String valeur, String nomChamp) {
+        if (valeur == null || valeur.isBlank()) {
+            throw new BadRequestException(nomChamp + " est obligatoire.");
         }
+        try {
+            return Long.valueOf(valeur.trim());
+        } catch (NumberFormatException e) {
+            throw new BadRequestException(nomChamp + " doit être un identifiant numérique valide.");
+        }
+    }
 
-        String trimmed = value.trim();
+    // Convertit une chaîne vide ou ne contenant que des espaces en null.
+    private String normaliserVersNull(String valeur) {
+        if (valeur == null) return null;
+        String trimmed = valeur.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-// Persists a patient notification linked to reservation events.
-    private void createNotification(Patient patient, Long reservationId, String title, String message) {
-
+    // Persiste une notification patient liée à un événement de réservation.
+    private void creerNotification(Patient patient, Long reservationId, String titre, String message) {
         NotificationPatient notification = new NotificationPatient();
         notification.setPatient(patient);
         notification.setType(TypeNotification.RESERVATION);
-        notification.setTitle(title);
+        notification.setTitle(titre);
         notification.setMessage(message);
         notification.setRead(false);
         notification.setReservationId(reservationId);
-
         notificationRepository.save(notification);
     }
-
-// Converts reservation status values to French labels for user-facing notifications.
-    private String toFrenchStatusLabel(StatutReservation status) {
-        return switch (status) {
-            case PENDING -> "en attente";
-            case CONFIRMED -> "confirmée";
-            case REFUSED -> "refusée";
-            case CANCELLED -> "annulée";
-            case EXPIRED -> "expirée";
-            case RETRIEVED -> "récupérée";
-        };
-    }
 }
-
-

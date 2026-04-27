@@ -28,9 +28,6 @@ public class Pharmacie {
     @Column
     private String horaires;
 
-    @Column(nullable = false)
-    private Boolean estOuvert = false;
-
     @Column
     private String numeroBatiment;
 
@@ -97,3 +94,4 @@ public class Pharmacie {
         this.dateMiseAJour = LocalDateTime.now();
     }
 }
+

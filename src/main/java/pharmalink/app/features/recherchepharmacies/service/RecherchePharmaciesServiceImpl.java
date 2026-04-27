@@ -18,6 +18,7 @@ import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.domain.stocks.repository.StockRepository;
 import pharmalink.app.features.recherchepharmacies.dto.RecherchePharmaciesResponse;
 import pharmalink.app.features.recherchepharmacies.mapper.RecherchePharmaciesMapper;
+import pharmalink.app.shared.pharmacy.PharmacyOpeningStatusResolver;
 
 @Service
 @RequiredArgsConstructor
@@ -29,10 +30,10 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
     private final PharmacieRepository pharmacieRepository;
     private final StockRepository stockRepository;
     private final RecherchePharmaciesMapper pharmacySearchMapper;
+    private final PharmacyOpeningStatusResolver pharmacyOpeningStatusResolver;
 
     @Override
     @Transactional(readOnly = true)
-    // Applies radius, open-only and medication availability filters.
     public List<RecherchePharmaciesResponse> search(
             Double radiusKm,
             Boolean onlyOpen,
@@ -49,7 +50,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         List<Pharmacie> basePharmacies = pharmacieRepository.findByStatut(StatutPharmacie.ACTIVE);
 
         List<Pharmacie> filteredByOpen = basePharmacies.stream()
-                .filter(pharmacy -> !openOnly || Boolean.TRUE.equals(pharmacy.getEstOuvert()))
+                .filter(pharmacy -> !openOnly || pharmacyOpeningStatusResolver.isOpenNow(pharmacy.getHoraires()))
                 .toList();
 
         if (filteredByOpen.isEmpty()) {
@@ -74,7 +75,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
 
             List<Stock> stocks = stocksByPharmacy.getOrDefault(pharmacy.getId(), List.of());
 
-            if (!requestedMedicamentIds.isEmpty() && !hasAllRequestedMedicament(stocks, requestedMedicamentIds)) {
+            if (!requestedMedicamentIds.isEmpty() && !hasAnyRequestedMedicament(stocks, requestedMedicamentIds)) {
                 continue;
             }
 
@@ -84,7 +85,6 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return results;
     }
 
-    // Validates mandatory geographic coordinates from the query contract.
     private void validateCoordinates(Double latitude, Double longitude) {
         if (latitude == null) {
             throw new BadRequestException("patientLatitude is required");
@@ -94,7 +94,6 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         }
     }
 
-    // Applies frontend radius defaults and allowed value range.
     private double normalizeRadius(Double radiusKm) {
         if (radiusKm == null) {
             return 5D;
@@ -107,7 +106,6 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return radiusKm;
     }
 
-    // Parses medication identifier query values from repeated or comma-separated params.
     private Set<Long> parseMedicamentIds(List<String> medicationIds) {
         if (medicationIds == null || medicationIds.isEmpty()) {
             return Set.of();
@@ -138,7 +136,6 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return parsedIds;
     }
 
-    // Loads main stock rows grouped by pharmacy to evaluate medication availability.
     private Map<Long, List<Stock>> loadStocksByPharmacy(List<Pharmacie> pharmacies) {
         List<Long> pharmacyIds = pharmacies.stream()
                 .map(Pharmacie::getId)
@@ -165,21 +162,17 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return stocksByPharmacy;
     }
 
-    // Verifies that all requested medication ids are available for one pharmacy.
-    private boolean hasAllRequestedMedicament(List<Stock> stocks, Set<Long> requestedMedicamentIds) {
+    private boolean hasAnyRequestedMedicament(List<Stock> stocks, Set<Long> requestedMedicamentIds) {
         if (requestedMedicamentIds.isEmpty()) {
             return true;
         }
 
-        Set<Long> availableMedicamentIds = stocks.stream()
+        return stocks.stream()
                 .filter(stock -> stock.getQuantite() != null && stock.getQuantite() > 0)
                 .map(stock -> stock.getMedicament().getId())
-                .collect(HashSet::new, HashSet::add, HashSet::addAll);
-
-        return availableMedicamentIds.containsAll(requestedMedicamentIds);
+                .anyMatch(requestedMedicamentIds::contains);
     }
 
-    // Computes geographic distance between two coordinates in kilometers.
     private double haversineDistanceKm(
             double lat1,
             double lon1,
@@ -199,7 +192,6 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return EARTH_RADIUS_KM * c;
     }
 
-    // Rounds distance to two decimals for frontend readability.
     private double roundDistance(double value) {
         return Math.round(value * 100.0) / 100.0;
     }

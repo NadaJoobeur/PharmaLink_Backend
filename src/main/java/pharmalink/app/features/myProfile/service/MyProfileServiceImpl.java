@@ -35,6 +35,7 @@ public class MyProfileServiceImpl implements MyProfileService {
     private final UtilisateurRepository utilisateurRepository;
     private final MyProfileMapper myProfileMapper;
     private final PasswordEncoder passwordEncoder;
+    private final ProfilePhotoStorageService profilePhotoStorageService;
 
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
@@ -45,6 +46,14 @@ public class MyProfileServiceImpl implements MyProfileService {
     public MyProfileResponse getCurrentProfile(String email) {
         Utilisateur utilisateur = loadCurrentUser(email);
         return myProfileMapper.toResponse(utilisateur);
+    }
+
+    // Retourne la photo de profil de l utilisateur connecte.
+    @Override
+    @Transactional(readOnly = true)
+    public ProfilePhotoContent getCurrentProfilePhoto(String email) {
+        Utilisateur utilisateur = loadCurrentUser(email);
+        return profilePhotoStorageService.loadProfilePhoto(utilisateur.getPhotoPath());
     }
 
     // Met a jour les informations personnelles modifiables de l utilisateur connecte.

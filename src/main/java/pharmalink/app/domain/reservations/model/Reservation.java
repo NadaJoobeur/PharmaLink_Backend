@@ -31,7 +31,7 @@ import pharmalink.app.domain.pharmacies.model.Pharmacie;
 @Getter
 @Setter
 @NoArgsConstructor
-// Represents a patient reservation in a pharmacy.
+// Représente une réservation de médicaments créée par un patient dans une pharmacie.
 public class Reservation {
 
     @Id
@@ -62,6 +62,14 @@ public class Reservation {
     @Column(nullable = false)
     private LocalDateTime expiresAt;
 
+    // Rempli par le service lorsque la pharmacie passe le statut à CONFIRMED.
+    @Column
+    private LocalDateTime confirmedAt;
+
+    // Obligatoire lorsque le statut est REFUSED — contient le motif saisi par la pharmacie.
+    @Column(length = 1000)
+    private String refusalReason;
+
     @OneToMany(mappedBy = "reservation", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<LigneReservation> items = new ArrayList<>();
 
@@ -69,7 +77,7 @@ public class Reservation {
     private Ordonnance ordonnance;
 
     @PrePersist
-// Initializes reservation lifecycle timestamps on creation.
+    // Initialise les horodatages du cycle de vie à la création.
     private void prePersist() {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
@@ -80,16 +88,14 @@ public class Reservation {
     }
 
     @PreUpdate
-// Updates modification timestamp on each update.
+    // Met à jour l'horodatage de modification à chaque mise à jour.
     private void preUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
 
-// Adds an item while preserving the owning side relation.
+    // Ajoute une ligne médicament en maintenant la relation propriétaire.
     public void addItem(LigneReservation item) {
         item.setReservation(this);
         this.items.add(item);
     }
 }
-
-

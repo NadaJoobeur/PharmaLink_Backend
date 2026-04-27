@@ -1,12 +1,16 @@
 package pharmalink.app.features.medicaments.service;
 
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.domain.medicaments.model.UniteDosageMedicament;
 import pharmalink.app.domain.medicaments.model.FormeMedicament;
+import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
+import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
+import pharmalink.app.domain.stocks.repository.StockRepository;
 import pharmalink.app.features.medicaments.dto.RechercheMedicamentResponse;
 import pharmalink.app.features.medicaments.mapper.MedicamentMapper;
 
@@ -16,6 +20,7 @@ import pharmalink.app.features.medicaments.mapper.MedicamentMapper;
 public class RechercheMedicamentServiceImpl implements RechercheMedicamentService {
 
     private final MedicamentRepository medicationRepository;
+    private final StockRepository stockRepository;
     private final MedicamentMapper medicationMapper;
 
     @Override
@@ -31,15 +36,24 @@ public class RechercheMedicamentServiceImpl implements RechercheMedicamentServic
         String normalizedDosageAmount = normalizeToNull(dosageAmount);
         String normalizedDosageUnit = UniteDosageMedicament.normalize(dosageUnit);
 
-        return medicationRepository.search(
+        List<Medicament> matchingMedications = medicationRepository.search(
                 normalizedQuery,
                 form,
                 normalizedDosageAmount,
                 normalizedDosageUnit
-        )
-        .stream()
-        .map(medicationMapper::toSearchResponse)
-        .toList();
+        );
+
+        if (matchingMedications.isEmpty()) {
+            return List.of();
+        }
+
+        Set<Long> availableMedicationIds = stockRepository
+                .findAvailableMedicationIdsInActivePharmacies(StatutPharmacie.ACTIVE);
+
+        return matchingMedications.stream()
+                .filter(medication -> availableMedicationIds.contains(medication.getId()))
+                .map(medicationMapper::toSearchResponse)
+                .toList();
 
     }
 

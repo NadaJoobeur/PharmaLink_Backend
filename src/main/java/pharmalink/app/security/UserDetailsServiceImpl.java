@@ -7,6 +7,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
@@ -26,6 +27,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
     private final UtilisateurRepository utilisateurRepository;
 
     @Override
+    @Transactional(readOnly = true)
     // Charge un utilisateur par email et construit ses authorities de securite.
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
         String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
