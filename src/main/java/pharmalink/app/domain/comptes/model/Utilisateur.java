@@ -42,6 +42,13 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private StatutUtilisateur statut;
 
+    @Column(name = "suspended_by_pharmacy")
+    private Boolean suspendedByPharmacy = Boolean.FALSE;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "statut_avant_suspension_pharmacie", length = 20)
+    private StatutUtilisateur statutAvantSuspensionPharmacie;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private Role role;

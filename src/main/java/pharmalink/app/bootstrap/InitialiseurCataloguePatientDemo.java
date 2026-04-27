@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -22,6 +22,7 @@ import java.math.BigDecimal;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "app.demo", name = "seed-enabled", havingValue = "true", matchIfMissing = false)
 // Seeds demo catalog data so patient screens have immediate searchable content.
 public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
 
@@ -29,18 +30,9 @@ public class InitialiseurCataloguePatientDemo implements ApplicationRunner {
     private final MedicamentRepository medicationRepository;
     private final StockRepository stockRepository;
 
-
-    @Value("${app.demo.seed-enabled:true}")
-    private boolean demoSeedEnabled;
-
     @Override
 // Initializes demo pharmacies, medications, and pharmacy stock on startup.
     public void run(ApplicationArguments args) {
-        if (!demoSeedEnabled) {
-            log.info("Demo seed is disabled (app.demo.seed-enabled=false).");
-            return;
-        }
-
         List<Pharmacie> activePharmacies = ensureActivePharmacies();
         List<Medicament> medications = ensureMedicaments();
         ensureStocks(activePharmacies, medications);

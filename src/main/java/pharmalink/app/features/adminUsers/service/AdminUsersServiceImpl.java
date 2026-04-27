@@ -91,6 +91,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         return adminUsersMapper.toDetail(utilisateur, resolveLinkedPharmacien(utilisateur));
     }
 
+    // Met a jour un utilisateur gerable par l admin puis retourne son detail.
     @Override
     // Met a jour un utilisateur gerable par l admin puis retourne son detail.
     public AdminUserDetailResponse updateUser(
@@ -104,6 +105,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
                 ));
 
         validateEmailUniqueness(request.getEmail(), utilisateur.getId());
+        validateAllowedManualStatus(request.getStatut(), utilisateur);
 
         applyCommonUpdates(utilisateur, request);
         applyRoleSpecificUpdates(utilisateur, request);
@@ -112,8 +114,36 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
         return adminUsersMapper.toDetail(updatedUtilisateur, resolveLinkedPharmacien(updatedUtilisateur));
     }
+    
+    // Bloque les transitions manuelles vers le statut technique INACTIF.
+    private void validateAllowedManualStatus(StatutUtilisateur statut, Utilisateur utilisateur) {
+        if (utilisateur.getStatut() == StatutUtilisateur.INACTIF) {
+            throw new BadRequestException(
+                    "Un utilisateur en attente d activation ne peut pas etre modifie manuellement."
+            );
+        }
+
+        if (statut == StatutUtilisateur.INACTIF) {
+            throw new BadRequestException("Le statut INACTIF est reserve aux flux systeme d activation.");
+        }
+
+        if (utilisateur instanceof Assistant assistant) {
+            validateAssistantManualStatus(assistant);
+        }
+    }
+
+    // Interdit de modifier manuellement un assistant encore en attente d activation.
+    
+    private void validateAssistantManualStatus(Assistant assistant) {
+        if (assistant.getEffectiveStatutAssistant() == StatutAssistant.EN_ATTENTE_ACTIVATION) {
+            throw new BadRequestException(
+                    "Un assistant en attente d activation ne peut pas etre modifie via les statuts admin."
+            );
+        }
+    }
 
     @Override
+
     // Supprime definitivement un utilisateur autre que l admin courant.
     public MessageResponse deleteUser(String currentAdminEmail, Long userId) {
         Utilisateur utilisateur = utilisateurRepository.findByIdAndEmailNot(userId, currentAdminEmail)
@@ -356,9 +386,10 @@ public class AdminUsersServiceImpl implements AdminUsersService {
                         "Pharmacie introuvable avec l id : " + pharmacieId
                 ));
 
-        if (pharmacie.getStatut() == StatutPharmacie.REFUSEE || pharmacie.getStatut() == StatutPharmacie.SUSPENDUE) {
-            throw new BadRequestException("Impossible d affecter un pharmacien a cette pharmacie dans son statut actuel");
-        }
+        if (pharmacie.getStatut() != StatutPharmacie.ACTIVE) {
+            throw new BadRequestException("Un pharmacien ne peut etre affecte qu a une pharmacie active");
+}
+
 
         String normalizedEmail = normalizeEmail(request.getEmail());
         assertEmailAvailable(normalizedEmail);
@@ -373,6 +404,8 @@ public class AdminUsersServiceImpl implements AdminUsersService {
 
         if (currentActivePharmacien != null) {
             currentActivePharmacien.setStatut(StatutUtilisateur.SUSPENDED);
+            currentActivePharmacien.setSuspendedByPharmacy(Boolean.FALSE);
+            currentActivePharmacien.setStatutAvantSuspensionPharmacie(null);
             pharmacienRepository.save(currentActivePharmacien);
             replacedUserId = currentActivePharmacien.getId();
         }
@@ -389,11 +422,6 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         pharmacien.setPharmacie(pharmacie);
 
         Pharmacien savedPharmacien = pharmacienRepository.save(pharmacien);
-
-        if (pharmacie.getStatut() == StatutPharmacie.EN_ATTENTE || pharmacie.getStatut() == StatutPharmacie.APPROUVEE) {
-            pharmacie.setStatut(StatutPharmacie.ACTIVE);
-            pharmacieRepository.save(pharmacie);
-        }
 
         sendCredentialsEmail(
                 savedPharmacien.getEmail(),
@@ -499,7 +527,10 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         utilisateur.setEmail(request.getEmail().trim());
         utilisateur.setTelephone(normalizeNullable(request.getTelephone()));
         utilisateur.setStatut(request.getStatut());
+        utilisateur.setSuspendedByPharmacy(Boolean.FALSE);
+        utilisateur.setStatutAvantSuspensionPharmacie(null);
     }
+
 
     // Applique les champs metier specifiques selon le role de l utilisateur.
     private void applyRoleSpecificUpdates(Utilisateur utilisateur, UpdateAdminUserRequest request) {
@@ -680,13 +711,9 @@ public class AdminUsersServiceImpl implements AdminUsersService {
     }
     // Retourne les statuts de pharmacie autorises selon le flux de creation.
     private List<StatutPharmacie> resolveEligibleStatuses(AdminUserPharmacySelectionFlow flow) {
-        return switch (flow) {
-            case ASSISTANT -> List.of(StatutPharmacie.ACTIVE);
-            case PHARMACIEN_EXISTING -> List.of(
-                    StatutPharmacie.EN_ATTENTE,
-                    StatutPharmacie.APPROUVEE,
-                    StatutPharmacie.ACTIVE
-            );
-        };
-    }
+    return switch (flow) {
+        case ASSISTANT -> List.of(StatutPharmacie.ACTIVE);
+        case PHARMACIEN_EXISTING -> List.of(StatutPharmacie.ACTIVE);
+    };
+}
 }

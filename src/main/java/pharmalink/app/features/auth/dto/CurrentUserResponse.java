@@ -2,6 +2,7 @@ package pharmalink.app.features.auth.dto;
 
 import lombok.Builder;
 import lombok.Getter;
+import pharmalink.app.domain.comptes.model.AccountDisplayStatus;
 
 import java.util.Set;
 
@@ -19,4 +20,5 @@ public class CurrentUserResponse {
     private Long pharmacyId;
     private String pharmacyName;
     private String onboardingRoute;
+    private AccountDisplayStatus displayStatus;
 }

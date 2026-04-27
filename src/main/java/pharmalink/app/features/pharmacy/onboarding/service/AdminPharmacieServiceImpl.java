@@ -5,10 +5,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
+import pharmalink.app.domain.comptes.model.Pharmacien;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
+import pharmalink.app.domain.comptes.model.Utilisateur;
+import pharmalink.app.domain.comptes.repository.AssistantRepository;
+import pharmalink.app.domain.comptes.repository.PharmacienRepository;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.domain.pharmacies.mapper.PharmacieMapper;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
@@ -25,6 +32,7 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
 // Ce fichier gere les actions admin sur les pharmacies.
 @Service
@@ -34,8 +42,12 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
 
     private final PharmacieRepository pharmacieRepository;
     private final PharmacieMapper pharmacieMapper;
+    private final PharmacienRepository pharmacienRepository;
+    private final AssistantRepository assistantRepository;
+    private final UtilisateurRepository utilisateurRepository;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
+    private final PasswordEncoder passwordEncoder;
 
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
@@ -43,7 +55,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
     @Value("${app.frontend.activation-url}")
     private String frontendActivationUrl;
 
-    // Retourne les pharmacies triees par date de creation decroissante.
     @Override
     public List<PharmacieResponse> getAllPharmacies() {
         return pharmacieRepository.findAll()
@@ -53,7 +64,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                 .toList();
     }
 
-    // Charge une pharmacie precise et la convertit en reponse exploitable.
     @Override
     public PharmacieResponse getPharmacyById(Long id) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -64,7 +74,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(pharmacie);
     }
 
-    // Charge et securise l'acces a un document justificatif de pharmacie.
     @Override
     public PharmacieDocumentContent getPharmacyDocument(Long id, String type) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
@@ -86,9 +95,9 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return new PharmacieDocumentContent(resource, mediaType, documentPath.getFileName().toString());
     }
 
-    // Approuve une pharmacie et envoie le lien d'activation au proprietaire.
     @Override
     @Transactional
+    // Approuve une pharmacie, cree le pharmacien en attente et envoie le lien d'activation.
     public PharmacieResponse validatePharmacy(Long id) {
         Pharmacie pharmacie = pharmacieRepository.findById(id)
                 .orElseThrow(() ->
@@ -99,9 +108,15 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
             throw new RuntimeException("Seules les demandes en attente peuvent etre approuvees");
         }
 
+        if (utilisateurRepository.existsByEmail(pharmacie.getOwnerEmail())) {
+            throw new BadRequestException("Un utilisateur existe deja avec cet email proprietaire");
+        }
+
         pharmacie.setStatut(StatutPharmacie.APPROUVEE);
         pharmacie.setDateEnvoiLienActivation(LocalDateTime.now());
         pharmacie.setMotifRefus(null);
+
+        createPendingPharmacien(pharmacie);
 
         String activationToken = jwtUtil.generatePharmacyActivationToken(
                 pharmacie.getId(),
@@ -121,7 +136,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Refuse une pharmacie en attente et envoie le motif de refus.
     @Override
     @Transactional
     public PharmacieResponse rejectPharmacy(Long id, String motif) {
@@ -148,7 +162,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Met a jour le statut admin d une pharmacie deja operationnelle.
     @Override
     @Transactional
     public PharmacieResponse updatePharmacyStatus(Long id, StatutPharmacie statut) {
@@ -157,23 +170,91 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                         new ResourceNotFoundException("Pharmacie introuvable avec l'id : " + id)
                 );
 
-        assertEditableCurrentStatus(pharmacie.getStatut());
+        StatutPharmacie currentStatus = pharmacie.getStatut();
+
+        assertEditableCurrentStatus(currentStatus);
         assertEditableTargetStatus(statut);
 
         pharmacie.setStatut(statut);
         pharmacie.setMotifRefus(null);
 
+        if (currentStatus != statut) {
+            if (statut == StatutPharmacie.SUSPENDUE) {
+                suspendLinkedAccounts(pharmacie.getId());
+            } else if (currentStatus == StatutPharmacie.SUSPENDUE && statut == StatutPharmacie.ACTIVE) {
+                reactivateAccountsSuspendedByPharmacy(pharmacie.getId());
+            }
+        }
+
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Construit le lien frontend contenant le token signe.
+    // Cree le compte pharmacien en attente d activation.
+    private void createPendingPharmacien(Pharmacie pharmacie) {
+        Pharmacien pharmacien = new Pharmacien();
+        pharmacien.setPrenom(pharmacie.getOwnerPrenom());
+        pharmacien.setNom(pharmacie.getOwnerNom());
+        pharmacien.setEmail(pharmacie.getOwnerEmail());
+        pharmacien.setTelephone(pharmacie.getOwnerTelephone());
+        pharmacien.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
+        pharmacien.setRole(pharmalink.app.domain.comptes.model.Role.PHARMACIEN);
+        pharmacien.setStatut(StatutUtilisateur.INACTIF);
+        pharmacien.setCreatedByAdmin(false);
+        pharmacien.setPharmacie(pharmacie);
+        pharmacien.setSuspendedByPharmacy(Boolean.FALSE);
+        pharmacien.setStatutAvantSuspensionPharmacie(null);
+
+        pharmacienRepository.save(pharmacien);
+    }
+
+    // Suspend tous les comptes lies a la pharmacie.
+    private void suspendLinkedAccounts(Long pharmacieId) {
+        pharmacienRepository.findAllByPharmacieId(pharmacieId)
+                .forEach(this::suspendBecausePharmacy);
+
+        assistantRepository.findAllByPharmacieIdOrderByDateInscriptionDesc(pharmacieId)
+                .forEach(this::suspendBecausePharmacy);
+    }
+
+    // Reactive seulement les comptes suspendus a cause de la pharmacie.
+    private void reactivateAccountsSuspendedByPharmacy(Long pharmacieId) {
+        pharmacienRepository.findAllByPharmacieId(pharmacieId)
+                .forEach(this::restoreAfterPharmacyReactivation);
+
+        assistantRepository.findAllByPharmacieIdOrderByDateInscriptionDesc(pharmacieId)
+                .forEach(this::restoreAfterPharmacyReactivation);
+    }
+
+    // Marque la suspension comme provenant de la pharmacie.
+    private void suspendBecausePharmacy(Utilisateur utilisateur) {
+        if (utilisateur.getStatut() == StatutUtilisateur.SUSPENDED) {
+            return;
+        }
+
+        utilisateur.setStatutAvantSuspensionPharmacie(utilisateur.getStatut());
+        utilisateur.setStatut(StatutUtilisateur.SUSPENDED);
+        utilisateur.setSuspendedByPharmacy(Boolean.TRUE);
+    }
+
+    // Restaure uniquement les comptes suspendus par la pharmacie.
+    private void restoreAfterPharmacyReactivation(Utilisateur utilisateur) {
+        if (utilisateur.getStatut() != StatutUtilisateur.SUSPENDED
+                || !Boolean.TRUE.equals(utilisateur.getSuspendedByPharmacy())) {
+            return;
+        }
+
+        StatutUtilisateur previousStatus = utilisateur.getStatutAvantSuspensionPharmacie();
+        utilisateur.setStatut(previousStatus == null ? StatutUtilisateur.ACTIF : previousStatus);
+        utilisateur.setSuspendedByPharmacy(Boolean.FALSE);
+        utilisateur.setStatutAvantSuspensionPharmacie(null);
+    }
+
     private String buildActivationLink(String token) {
         return frontendActivationUrl + "?token=" +
                 URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 
-    // Choisit le bon chemin de document selon le type demande.
     private String resolveDocumentPath(Pharmacie pharmacie, String type) {
         return switch (type.toLowerCase()) {
             case "cnopt" -> pharmacie.getCheminCnopt();
@@ -182,7 +263,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         };
     }
 
-    // Detecte le type MIME du document.
     private MediaType detectMediaType(Path documentPath) {
         try {
             String contentType = Files.probeContentType(documentPath);
@@ -207,7 +287,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return MediaType.APPLICATION_OCTET_STREAM;
     }
 
-    // Verifie que le statut actuel peut etre modifie par ce flux admin.
     private void assertEditableCurrentStatus(StatutPharmacie currentStatus) {
         if (currentStatus != StatutPharmacie.ACTIVE && currentStatus != StatutPharmacie.SUSPENDUE) {
             throw new BadRequestException(
@@ -216,7 +295,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         }
     }
 
-    // Verifie que le nouveau statut cible reste dans la liste autorisee.
     private void assertEditableTargetStatus(StatutPharmacie targetStatus) {
         if (targetStatus != StatutPharmacie.ACTIVE && targetStatus != StatutPharmacie.SUSPENDUE) {
             throw new BadRequestException(

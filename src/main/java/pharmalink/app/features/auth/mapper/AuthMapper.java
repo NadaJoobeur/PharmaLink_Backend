@@ -1,5 +1,11 @@
 package pharmalink.app.features.auth.mapper;
 
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.domain.comptes.model.EmployePharmacie;
@@ -9,15 +15,14 @@ import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.auth.dto.AuthResponse;
 import pharmalink.app.features.auth.dto.CurrentUserResponse;
-
-import java.util.Collections;
-import java.util.LinkedHashSet;
-import java.util.Set;
-import java.util.stream.Collectors;
+import pharmalink.app.shared.accounts.AccountDisplayStatusResolver;
 
 @Component
+@RequiredArgsConstructor
 // Transforme l utilisateur authentifie en payload de reponse pour le frontend.
 public class AuthMapper {
+
+    private final AccountDisplayStatusResolver accountDisplayStatusResolver;
 
     // Construit la reponse de login a partir de l utilisateur et du token genere.
     public AuthResponse toAuthResponse(Utilisateur utilisateur, String token) {
@@ -46,10 +51,10 @@ public class AuthMapper {
                 .pharmacyId(extractPharmacyId(utilisateur))
                 .pharmacyName(extractPharmacyName(utilisateur))
                 .onboardingRoute(extractOnboardingRoute(utilisateur))
+                .displayStatus(accountDisplayStatusResolver.resolveUserStatus(utilisateur))
                 .build();
     }
 
-    // Retourne les permissions si l utilisateur est un assistant.
     private Set<String> extractPermissions(Utilisateur utilisateur) {
         if (utilisateur instanceof Assistant assistant) {
             return assistant.getPermissions()
@@ -61,38 +66,34 @@ public class AuthMapper {
         return Collections.emptySet();
     }
 
-    // Retourne l identifiant de pharmacie si l utilisateur y est rattache.
     private Long extractPharmacyId(Utilisateur utilisateur) {
         Pharmacie pharmacie = extractPharmacy(utilisateur);
         return pharmacie == null ? null : pharmacie.getId();
     }
 
-    // Retourne le nom de pharmacie si l utilisateur y est rattache.
     private String extractPharmacyName(Utilisateur utilisateur) {
         Pharmacie pharmacie = extractPharmacy(utilisateur);
         return pharmacie == null ? null : pharmacie.getNom();
     }
 
-    // Retourne la route d onboarding a suivre si le profil n est pas complet.
-private String extractOnboardingRoute(Utilisateur utilisateur) {
-    if (utilisateur instanceof Patient patient) {
-        if (patient.getLatitude() == null || patient.getLongitude() == null) {
-            return "/patient/onboarding/location";
+    private String extractOnboardingRoute(Utilisateur utilisateur) {
+        if (utilisateur instanceof Patient patient) {
+            if (patient.getLatitude() == null || patient.getLongitude() == null) {
+                return "/patient/onboarding/location";
+            }
         }
+
+        if (utilisateur instanceof Pharmacien pharmacien) {
+            Pharmacie pharmacie = pharmacien.getPharmacie();
+
+            if (pharmacie == null || isPharmacyProfileIncomplete(pharmacie)) {
+                return "/pharmacy/onboarding";
+            }
+        }
+
+        return null;
     }
 
-    if (utilisateur instanceof Pharmacien pharmacien) {
-        Pharmacie pharmacie = pharmacien.getPharmacie();
-
-        if (pharmacie == null || isPharmacyProfileIncomplete(pharmacie)) {
-            return "/pharmacy/onboarding";
-        }
-    }
-
-    return null;
-}
-
-    // Retourne la pharmacie si l utilisateur est un employe de pharmacie.
     private Pharmacie extractPharmacy(Utilisateur utilisateur) {
         if (utilisateur instanceof EmployePharmacie employePharmacie) {
             return employePharmacie.getPharmacie();
@@ -101,7 +102,6 @@ private String extractOnboardingRoute(Utilisateur utilisateur) {
         return null;
     }
 
-    // Verifie si la fiche pharmacie reste incomplete pour le premier acces.
     private boolean isPharmacyProfileIncomplete(Pharmacie pharmacie) {
         return isBlank(pharmacie.getHoraires())
                 || isBlank(pharmacie.getNumeroBatiment())
@@ -115,7 +115,6 @@ private String extractOnboardingRoute(Utilisateur utilisateur) {
                 || isBlank(pharmacie.getCheminAutorisation());
     }
 
-    // Verifie si une chaine est absente ou vide.
     private boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

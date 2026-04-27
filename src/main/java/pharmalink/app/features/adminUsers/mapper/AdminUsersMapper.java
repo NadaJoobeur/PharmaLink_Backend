@@ -1,5 +1,8 @@
 package pharmalink.app.features.adminUsers.mapper;
 
+import java.util.Set;
+
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.comptes.model.Admin;
 import pharmalink.app.domain.comptes.model.Assistant;
@@ -13,12 +16,14 @@ import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.adminUsers.dto.AdminUserDetailResponse;
 import pharmalink.app.features.adminUsers.dto.AdminUserPharmacyOptionResponse;
 import pharmalink.app.features.adminUsers.dto.AdminUserSummaryResponse;
-
-import java.util.Set;
+import pharmalink.app.shared.accounts.AccountDisplayStatusResolver;
 
 @Component
+@RequiredArgsConstructor
 // Convertit les entites utilisateur en DTOs admin de lecture.
 public class AdminUsersMapper {
+
+    private final AccountDisplayStatusResolver accountDisplayStatusResolver;
 
     public AdminUserSummaryResponse toSummary(Utilisateur utilisateur) {
         Pharmacie pharmacie = extractPharmacy(utilisateur);
@@ -31,6 +36,7 @@ public class AdminUsersMapper {
                 .telephone(utilisateur.getTelephone())
                 .role(utilisateur.getRole())
                 .statut(utilisateur.getStatut())
+                .displayStatus(accountDisplayStatusResolver.resolveUserStatus(utilisateur))
                 .statutAssistant(extractAssistantStatus(utilisateur))
                 .dateInscription(utilisateur.getDateInscription())
                 .createdByAdmin(utilisateur.getCreatedByAdmin())
@@ -52,6 +58,7 @@ public class AdminUsersMapper {
                 .photoPath(utilisateur.getPhotoPath())
                 .role(utilisateur.getRole())
                 .statut(utilisateur.getStatut())
+                .displayStatus(accountDisplayStatusResolver.resolveUserStatus(utilisateur))
                 .createdByAdmin(utilisateur.getCreatedByAdmin())
                 .dateInscription(utilisateur.getDateInscription())
                 .latitude(extractLatitude(utilisateur))

@@ -1,11 +1,21 @@
 package pharmalink.app.features.auth.service;
 
+import java.util.Locale;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Service;
 
+import pharmalink.app.common.exception.BadRequestException;
+import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.Admin;
+import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 import pharmalink.app.domain.comptes.repository.AdminRepository;
 import pharmalink.app.features.auth.dto.AdminLoginRequest;
 import pharmalink.app.features.auth.dto.AdminLoginResponse;
@@ -15,37 +25,41 @@ import pharmalink.app.features.auth.dto.TotpVerifyRequest;
 import pharmalink.app.shared.jwt.JwtUtil;
 import pharmalink.app.shared.totp.TotpUtil;
 
-
-
 @Service
 @RequiredArgsConstructor
-// Implemente le login admin en deux temps avec generation d'un token temporaire.
 public class AdminAuthenticationServiceImpl implements AdminAuthenticationService {
 
-    private final AdminRepository       adminRepository;
+    private final AdminRepository adminRepository;
     private final AuthenticationManager authenticationManager;
-    private final JwtUtil               jwtUtil;
-    private final TotpUtil              totpUtil;
+    private final JwtUtil jwtUtil;
+    private final TotpUtil totpUtil;
 
-    // â”€â”€ Ã‰tape 1 : email + password â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     @Override
-// Valide les credentials admin et retourne un tempToken avant le TOTP.
     public AdminLoginResponse login(AdminLoginRequest request) {
+        String normalizedEmail = normalizeEmail(request.getEmail());
 
-        // 1. VÃ©rifier les credentials via Spring Security
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.getEmail(),
-                        request.getPassword()
-                )
-        );
+        try {
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            normalizedEmail,
+                            request.getPassword()
+                    )
+            );
+        } catch (LockedException ex) {
+            throw new UnauthorizedException("Admin account is suspended.");
+        } catch (DisabledException ex) {
+            throw new UnauthorizedException("Admin account is inactive.");
+        } catch (BadCredentialsException ex) {
+            throw new UnauthorizedException("Invalid email or password.");
+        } catch (AuthenticationServiceException ex) {
+            throw new UnauthorizedException("Authentication is currently unavailable.");
+        } catch (AuthenticationException ex) {
+            throw new UnauthorizedException("Authentication failed.");
+        }
 
-        // 2. Charger l'admin
-        Admin admin = adminRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("Admin introuvable"));
+        Admin admin = loadActiveAdmin(normalizedEmail);
 
-        // 3. Premier login â†’ gÃ©nÃ©rer et sauvegarder le secret TOTP
-        boolean firstLogin = (admin.getTotpSecret() == null);
+        boolean firstLogin = admin.getTotpSecret() == null || admin.getTotpSecret().isBlank();
 
         if (firstLogin) {
             String secret = totpUtil.generateSecret();
@@ -53,7 +67,6 @@ public class AdminAuthenticationServiceImpl implements AdminAuthenticationServic
             adminRepository.save(admin);
         }
 
-        // 4. GÃ©nÃ©rer le tempToken (pas le token final)
         String tempToken = jwtUtil.generateTempToken(admin.getEmail());
 
         return AdminLoginResponse.builder()
@@ -64,37 +77,23 @@ public class AdminAuthenticationServiceImpl implements AdminAuthenticationServic
                 .prenom(admin.getPrenom())
                 .role(admin.getRole().name())
                 .build();
-        // token final = null intentionnellement ici
     }
 
-    // â”€â”€ Ã‰tape 2 : validation TOTP â†’ token final â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     @Override
-// Verifie le code TOTP puis delivre le token final admin.
     public AdminLoginResponse verifyTotp(TotpVerifyRequest request) {
+        String email = validateTempToken(request.getTempToken());
+        Admin admin = loadActiveAdmin(email);
 
-        // 1. Valider le tempToken
-        String tempToken = request.getTempToken();
-        String email     = jwtUtil.extractEmail(tempToken);
-
-        if (!jwtUtil.isTokenValid(tempToken, email)) {
-            throw new RuntimeException("Token temporaire invalide ou expirÃ©");
+        if (admin.getTotpSecret() == null || admin.getTotpSecret().isBlank()) {
+            throw new UnauthorizedException("TOTP is not initialized for this admin account.");
         }
 
-        if (!jwtUtil.isTempToken(tempToken)) {
-            throw new RuntimeException("Token non autorisÃ© pour cette opÃ©ration");
+        int totpCode = parseTotpCode(request.getTotpCode());
+
+        if (!totpUtil.validateCode(admin.getTotpSecret(), totpCode)) {
+            throw new UnauthorizedException("Invalid TOTP code.");
         }
 
-        // 2. Charger l'admin
-        Admin admin = adminRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Admin introuvable"));
-
-        // 3. Valider le code TOTP
-        if (!totpUtil.validateCode(admin.getTotpSecret(), Integer.parseInt(request.getTotpCode()))) {
-                throw new RuntimeException("Code TOTP invalide");
-        }
-
-
-        // 4. GÃ©nÃ©rer le token final avec accÃ¨s complet
         String finalToken = jwtUtil.generateToken(
                 admin.getEmail(),
                 admin.getRole().name()
@@ -110,33 +109,15 @@ public class AdminAuthenticationServiceImpl implements AdminAuthenticationServic
                 .build();
     }
 
-    // â”€â”€ QR Code : reconstruit depuis secret stockÃ© â”€â”€â”€â”€â”€â”€â”€â”€
     @Override
-// Reconstruit les informations de setup TOTP a partir du secret stocke.
-        public QrCodeResponse getQrCode(QrCodeRequest request) {
+    public QrCodeResponse getQrCode(QrCodeRequest request) {
+        String email = validateTempToken(request.getTempToken());
+        Admin admin = loadActiveAdmin(email);
 
-        // 1. Valider le tempToken
-        String tempToken = request.getTempToken();
-        String email = jwtUtil.extractEmail(tempToken);
-
-        if (!jwtUtil.isTokenValid(tempToken, email)) {
-                throw new RuntimeException("Token temporaire invalide ou expirÃ©");
-        }
-
-        if (!jwtUtil.isTempToken(tempToken)) {
-                throw new RuntimeException("Token non autorisÃ© pour cette opÃ©ration");
-        }
-
-        // 2. Charger l'admin
-        Admin admin = adminRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("Admin introuvable"));
-
-        // 3. VÃ©rifier que le secret existe
         if (admin.getTotpSecret() == null || admin.getTotpSecret().isBlank()) {
-                throw new RuntimeException("Secret TOTP non initialisÃ©");
+            throw new UnauthorizedException("TOTP is not initialized for this admin account.");
         }
 
-        // 4. Construire l'URL otpauth standard
         String otpauthUrl = totpUtil.generateQrCodeUrl(
                 admin.getTotpSecret(),
                 admin.getEmail()
@@ -146,5 +127,54 @@ public class AdminAuthenticationServiceImpl implements AdminAuthenticationServic
                 .otpauthUrl(otpauthUrl)
                 .totpSecret(admin.getTotpSecret())
                 .build();
+    }
+
+    private Admin loadActiveAdmin(String rawEmail) {
+        String normalizedEmail = normalizeEmail(rawEmail);
+
+        Admin admin = adminRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new UnauthorizedException("Admin account not found."));
+
+        if (admin.getStatut() == StatutUtilisateur.INACTIF) {
+            throw new UnauthorizedException("Admin account is inactive.");
         }
+
+        if (admin.getStatut() == StatutUtilisateur.SUSPENDED) {
+            throw new UnauthorizedException("Admin account is suspended.");
+        }
+
+        return admin;
+    }
+
+    private String validateTempToken(String tempToken) {
+        try {
+            String email = normalizeEmail(jwtUtil.extractEmail(tempToken));
+
+            if (!jwtUtil.isTokenValid(tempToken, email)) {
+                throw new UnauthorizedException("Temporary token is invalid or expired.");
+            }
+
+            if (!jwtUtil.isTempToken(tempToken)) {
+                throw new UnauthorizedException("Token is not allowed for this operation.");
+            }
+
+            return email;
+        } catch (UnauthorizedException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new UnauthorizedException("Temporary token is invalid or expired.");
+        }
+    }
+
+    private int parseTotpCode(String rawCode) {
+        if (rawCode == null || !rawCode.matches("\\d{6}")) {
+            throw new BadRequestException("TOTP code must contain 6 digits.");
+        }
+
+        return Integer.parseInt(rawCode);
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
+    }
 }

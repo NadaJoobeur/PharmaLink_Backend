@@ -7,19 +7,17 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
-
 import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
+import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
-/**
- * Ce service charge les informations de l'utilisateur pour Spring Security.
- * Il prÃ©pare aussi les rÃ´les et permissions utilisÃ©s pendant l'authentification.
- */
 @Service
 @RequiredArgsConstructor
 // Charge les utilisateurs et leurs authorities pour Spring Security.
@@ -27,18 +25,15 @@ public class UserDetailsServiceImpl implements UserDetailsService {
 
     private final UtilisateurRepository utilisateurRepository;
 
-    /**
-     * Cette mÃ©thode charge l'utilisateur par son email.
-     * Elle construit ensuite les authorities selon son rÃ´le et ses permissions.
-     */
     @Override
-// Charge un utilisateur par email et construit ses authorities de securite.
+    // Charge un utilisateur par email et construit ses authorities de securite.
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
+        String normalizedEmail = email == null ? null : email.trim().toLowerCase(Locale.ROOT);
 
         Utilisateur utilisateur = utilisateurRepository
-                .findByEmail(email)
+                .findByEmail(normalizedEmail)
                 .orElseThrow(() -> new UsernameNotFoundException(
-                        "Utilisateur introuvable avec l'email : " + email
+                        "Utilisateur introuvable avec l'email : " + normalizedEmail
                 ));
 
         List<SimpleGrantedAuthority> authorities = new ArrayList<>();
@@ -51,6 +46,14 @@ public class UserDetailsServiceImpl implements UserDetailsService {
         }
 
         boolean enabled = utilisateur.getStatut() == StatutUtilisateur.ACTIF;
+        boolean accountNonLocked = utilisateur.getStatut() != StatutUtilisateur.SUSPENDED;
+
+        if (utilisateur instanceof EmployePharmacie employePharmacie
+                && employePharmacie.getPharmacie() != null
+                && employePharmacie.getPharmacie().getStatut() == StatutPharmacie.SUSPENDUE) {
+            enabled = false;
+            accountNonLocked = false;
+        }
 
         return new User(
                 utilisateur.getEmail(),
@@ -58,7 +61,7 @@ public class UserDetailsServiceImpl implements UserDetailsService {
                 enabled,
                 true,
                 true,
-                true,
+                accountNonLocked,
                 authorities
         );
     }

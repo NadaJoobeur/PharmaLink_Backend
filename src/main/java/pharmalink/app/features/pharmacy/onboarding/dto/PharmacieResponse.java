@@ -2,12 +2,12 @@ package pharmalink.app.features.pharmacy.onboarding.dto;
 
 import lombok.Builder;
 import lombok.Getter;
+import pharmalink.app.domain.comptes.model.AccountDisplayStatus;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 
 import java.time.LocalDateTime;
 
-// Ce fichier dÃ©crit la rÃ©ponse renvoyÃ©e au frontend pour une pharmacie.
-// Il expose aussi l'Ã©tat calculÃ© de l'invitation pour simplifier l'affichage dans le modal.
+// Ce fichier décrit la réponse renvoyée au frontend pour une pharmacie.
 @Getter
 @Builder
 // Transporte les informations d'une pharmacie vers les ecrans admin et frontend.
@@ -35,10 +35,10 @@ public class PharmacieResponse {
     private String ownerTelephone;
 
     private StatutPharmacie statut;
+    private AccountDisplayStatus ownerActivationStatus;
     private LocalDateTime dateEnvoiLienActivation;
     private Boolean invitationExpiree;
     private LocalDateTime dateCreation;
     private LocalDateTime dateMiseAJour;
     private String motifRefus;
 }
-

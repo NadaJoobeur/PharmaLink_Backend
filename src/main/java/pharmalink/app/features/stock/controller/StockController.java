@@ -32,7 +32,7 @@ public class StockController {
 
     // Retourne la liste des stocks d une pharmacie autorisee avec recherche optionnelle.
     @GetMapping
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.comptes.model.PermissionAssistant).STOCK)")
     public ResponseEntity<List<StockResponse>> listerStocks(
             @PathVariable Long pharmacieId,
             @RequestParam(required = false) String search
@@ -42,7 +42,7 @@ public class StockController {
 
     // Retourne uniquement les stocks en alerte d une pharmacie autorisee.
     @GetMapping("/alerts")
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.comptes.model.PermissionAssistant).STOCK)")
     public ResponseEntity<List<StockResponse>> listerAlertesStock(@PathVariable Long pharmacieId) {
         return ResponseEntity.ok(stockService.listerAlertesStock(pharmacieId));
     }
@@ -60,7 +60,7 @@ public class StockController {
 
     // Retourne le detail d un stock precis pour une pharmacie autorisee.
     @GetMapping("/{stockId}")
-    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.accounts.model.PermissionAssistant).STOCK)")
+    @PreAuthorize("@pharmacyFeatureAuthorizationService.canAccessFeature(authentication, #pharmacieId, T(pharmalink.app.domain.comptes.model.PermissionAssistant).STOCK)")
     public ResponseEntity<StockResponse> getStock(
             @PathVariable Long pharmacieId,
             @PathVariable Long stockId

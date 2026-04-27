@@ -10,6 +10,7 @@ import pharmalink.app.domain.comptes.model.Pharmacien;
 import pharmalink.app.domain.comptes.repository.AdminRepository;
 import pharmalink.app.domain.comptes.repository.AssistantRepository;
 import pharmalink.app.domain.comptes.repository.PharmacienRepository;
+import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 
 // Service d autorisation metier verifiant l acces a une pharmacie et a ses features.
 @Service
@@ -70,15 +71,17 @@ public class PharmacyFeatureAuthorizationService {
         return canAccessFeature(authentication, pharmacieId, PermissionAssistant.STOCK);
     }
 
-    // Verifie que le pharmacien connecte appartient a la pharmacie cible.
+    // Verifie que le pharmacien connecte appartient a une pharmacie active.
     private boolean belongsToPharmacy(Pharmacien pharmacien, Long pharmacieId) {
         return pharmacien.getPharmacie() != null
-                && pharmacieId.equals(pharmacien.getPharmacie().getId());
+                && pharmacieId.equals(pharmacien.getPharmacie().getId())
+                && pharmacien.getPharmacie().getStatut() == StatutPharmacie.ACTIVE;
     }
 
-    // Verifie que l assistant connecte appartient a la pharmacie cible.
+    // Verifie que l assistant connecte appartient a une pharmacie active.
     private boolean belongsToPharmacy(Assistant assistant, Long pharmacieId) {
         return assistant.getPharmacie() != null
-                && pharmacieId.equals(assistant.getPharmacie().getId());
+                && pharmacieId.equals(assistant.getPharmacie().getId())
+                && assistant.getPharmacie().getStatut() == StatutPharmacie.ACTIVE;
     }
 }

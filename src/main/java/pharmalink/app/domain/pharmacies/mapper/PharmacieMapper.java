@@ -1,21 +1,22 @@
 package pharmalink.app.domain.pharmacies.mapper;
 
-import org.springframework.stereotype.Component;
+import java.time.LocalDateTime;
 
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieResponse;
+import pharmalink.app.shared.accounts.AccountDisplayStatusResolver;
 
-import java.time.LocalDateTime;
-
-// Ce fichier transforme l'entitÃ© pharmacie en rÃ©ponse API.
-// Il calcule aussi si l'invitation d'activation est expirÃ©e pour Ã©viter ce calcul cÃ´tÃ© frontend.
 @Component
+@RequiredArgsConstructor
 // Transforme l'entite pharmacie en reponse exploitable par le frontend.
 public class PharmacieMapper {
 
-    // Cette mÃ©thode convertit une pharmacie en DTO de rÃ©ponse.
-    // Elle renvoie les donnÃ©es utiles Ã  la liste admin et au modal de dÃ©tail.
+    private final AccountDisplayStatusResolver accountDisplayStatusResolver;
+
+    // Convertit une pharmacie en DTO de réponse.
     public PharmacieResponse toResponse(Pharmacie pharmacie) {
         return PharmacieResponse.builder()
                 .id(pharmacie.getId())
@@ -35,6 +36,7 @@ public class PharmacieMapper {
                 .ownerEmail(pharmacie.getOwnerEmail())
                 .ownerTelephone(pharmacie.getOwnerTelephone())
                 .statut(pharmacie.getStatut())
+                .ownerActivationStatus(accountDisplayStatusResolver.resolveOwnerActivationStatus(pharmacie))
                 .dateEnvoiLienActivation(pharmacie.getDateEnvoiLienActivation())
                 .invitationExpiree(isInvitationExpiree(pharmacie))
                 .dateCreation(pharmacie.getDateCreation())
@@ -43,8 +45,7 @@ public class PharmacieMapper {
                 .build();
     }
 
-    // Cette mÃ©thode calcule si l'invitation est expirÃ©e.
-    // Une invitation est expirÃ©e si la pharmacie est encore APPROUVEE 24h aprÃ¨s l'envoi du lien.
+    // Une invitation approuvée expire 24h après l'envoi.
     private boolean isInvitationExpiree(Pharmacie pharmacie) {
         if (pharmacie.getStatut() != StatutPharmacie.APPROUVEE) {
             return false;
@@ -59,4 +60,3 @@ public class PharmacieMapper {
         );
     }
 }
-

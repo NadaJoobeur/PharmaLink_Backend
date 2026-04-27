@@ -12,14 +12,15 @@ import java.util.Optional;
 // Fournit l'acces aux assistants rattaches aux pharmacies.
 public interface AssistantRepository extends JpaRepository<Assistant, Long> {
 
-    // Recherche un assistant par email pour Ã©viter les doublons.
+    // Recherche un assistant par email pour eviter les doublons.
     Optional<Assistant> findByEmail(String email);
 
-    // VÃ©rifie rapidement si un email assistant existe dÃ©jÃ .
+    // Verifie rapidement si un email assistant existe deja.
     boolean existsByEmail(String email);
 
-    // Retourne les assistants crÃ©Ã©s pour une pharmacie donnÃ©e.
+    // Retourne les assistants crees pour une pharmacie donnee.
     List<Assistant> findAllByPharmacieIdOrderByDateInscriptionDesc(Long pharmacieId);
+
+    // Recherche un assistant appartenant a la pharmacie du pharmacien connecte.
+    Optional<Assistant> findByIdAndPharmacieId(Long id, Long pharmacieId);
 }
-
-
