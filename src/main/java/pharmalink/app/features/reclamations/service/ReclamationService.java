@@ -3,6 +3,7 @@ package pharmalink.app.features.reclamations.service;
 import java.util.List;
 import pharmalink.app.features.reclamations.dto.CreerReclamationRequest;
 import pharmalink.app.features.reclamations.dto.ReclamationResponse;
+import pharmalink.app.features.reclamations.dto.TraiterReclamationRequest;
 
 // Declares reclamation operations for authenticated users.
 public interface ReclamationService {
@@ -16,6 +17,16 @@ public interface ReclamationService {
      * Returns reclamations visible to the authenticated sender.
      */
     List<ReclamationResponse> getCurrentUserReclamations();
+
+    /**
+     * Returns all reclamations for admin management views.
+     */
+    List<ReclamationResponse> getAllReclamationsForAdmin();
+
+    /**
+     * Applies an admin response and updates reclamation status.
+     */
+    ReclamationResponse respondToReclamation(Long reclamationId, TraiterReclamationRequest request);
 }
 
 

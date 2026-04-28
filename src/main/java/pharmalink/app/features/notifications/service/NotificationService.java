@@ -12,9 +12,13 @@ public interface NotificationService {
     /** Marks one notification as read for the authenticated user. */
     NotificationResponse markAsRead(String notificationId);
 
-    /** Marks all notifications as read for the authenticated user. */
-    void markAllRead();
+    /**
+     * Marks all notifications as read for the authenticated user.
+     */
+    List<NotificationResponse> markAllAsRead();
 
-    /** Deletes one notification for the authenticated user. */
-    void delete(String notificationId);
+    /**
+     * Deletes one notification visible to the authenticated user.
+     */
+    List<NotificationResponse> deleteNotification(String notificationId);
 }

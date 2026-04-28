@@ -1,6 +1,8 @@
 package pharmalink.app.features.notifications.service;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,12 +11,13 @@ import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.comptes.model.Patient;
-import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.notifications.model.NotificationPatient;
 import pharmalink.app.domain.notifications.model.NotificationPharmacie;
+import pharmalink.app.domain.notifications.model.NotificationUtilisateur;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
 import pharmalink.app.domain.notifications.repository.NotificationPharmacieRepository;
+import pharmalink.app.domain.notifications.repository.NotificationUtilisateurRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.features.notifications.dto.NotificationResponse;
 import pharmalink.app.features.notifications.mapper.NotificationMapper;
@@ -22,31 +25,43 @@ import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
-// Implements notification use cases with role-based dispatch — patient or pharmacy staff.
+// Implements notification use cases with role-based dispatch — patient, pharmacy staff, or any user.
 public class NotificationServiceImpl implements NotificationService {
 
-    private final CurrentUserService              currentUserService;
-    private final NotificationPatientRepository   patientRepository;
-    private final NotificationPharmacieRepository pharmacieRepository;
-    private final NotificationMapper              notificationMapper;
+    private final CurrentUserService               currentUserService;
+    private final NotificationPatientRepository    patientRepository;
+    private final NotificationPharmacieRepository  pharmacieRepository;
+    private final NotificationUtilisateurRepository userNotificationRepository;
+    private final NotificationMapper               notificationMapper;
 
     @Override
     @Transactional(readOnly = true)
-// Dispatches notification retrieval by role — patient sees own, staff sees pharmacy's.
+    // Dispatches notification retrieval by role — merges utilisateur notifs (réclamations) with role-specific notifs.
     public List<NotificationResponse> getNotifications() {
         Utilisateur user = currentUserService.getAuthenticatedUser();
+
+        List<NotificationResponse> userNotifs = userNotificationRepository
+                .findByUtilisateurIdOrderByCreatedAtDesc(user.getId())
+                .stream().map(notificationMapper::toResponse).toList();
+
         return switch (user.getRole()) {
             case PATIENT -> {
-                Patient patient = requirePatient(user);
-                yield patientRepository
+                Patient patient = (Patient) user;
+                List<NotificationResponse> patientNotifs = patientRepository
                         .findByPatientIdOrderByCreatedAtDesc(patient.getId())
                         .stream().map(notificationMapper::toResponse).toList();
+                yield Stream.concat(patientNotifs.stream(), userNotifs.stream())
+                        .sorted(Comparator.comparing(NotificationResponse::getCreatedAt).reversed())
+                        .toList();
             }
             case PHARMACIEN, ASSISTANT -> {
                 Pharmacie pharmacie = requirePharmacie(user);
-                yield pharmacieRepository
+                List<NotificationResponse> pharmacieNotifs = pharmacieRepository
                         .findByPharmacieIdOrderByCreatedAtDesc(pharmacie.getId())
                         .stream().map(notificationMapper::toResponseFromPharmacie).toList();
+                yield Stream.concat(pharmacieNotifs.stream(), userNotifs.stream())
+                        .sorted(Comparator.comparing(NotificationResponse::getCreatedAt).reversed())
+                        .toList();
             }
             default -> throw new UnauthorizedException(
                     "Ce rôle n'est pas autorisé à accéder aux notifications.");
@@ -55,13 +70,22 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
-// Marks one notification as read after ownership verification by role.
+    // Checks utilisateur notifs first (réclamations), then dispatches by role for patient/pharmacy notifs.
     public NotificationResponse markAsRead(String notificationId) {
         Long id = parseIdentifier(notificationId, "id");
         Utilisateur user = currentUserService.getAuthenticatedUser();
+
+        // NotificationUtilisateur couvre tous les rôles (réclamations)
+        NotificationUtilisateur userNotif = userNotificationRepository
+                .findByIdAndUtilisateurId(id, user.getId()).orElse(null);
+        if (userNotif != null) {
+            userNotif.setRead(true);
+            return notificationMapper.toResponse(userNotificationRepository.save(userNotif));
+        }
+
         return switch (user.getRole()) {
             case PATIENT -> {
-                Patient patient = requirePatient(user);
+                Patient patient = (Patient) user;
                 NotificationPatient n = patientRepository
                         .findByIdAndPatientId(id, patient.getId())
                         .orElseThrow(() -> new ResourceNotFoundException(
@@ -85,12 +109,18 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
-// Marks all unread notifications as read for the authenticated user scope.
-    public void markAllRead() {
+    // Marks all utilisateur notifs as read first, then role-specific notifs.
+    public List<NotificationResponse> markAllAsRead() {
         Utilisateur user = currentUserService.getAuthenticatedUser();
+
+        List<NotificationUtilisateur> userNotifs = userNotificationRepository
+                .findByUtilisateurIdOrderByCreatedAtDesc(user.getId());
+        userNotifs.forEach(n -> n.setRead(true));
+        userNotificationRepository.saveAll(userNotifs);
+
         switch (user.getRole()) {
             case PATIENT -> {
-                Patient patient = requirePatient(user);
+                Patient patient = (Patient) user;
                 List<NotificationPatient> unread =
                         patientRepository.findByPatientIdAndReadFalse(patient.getId());
                 unread.forEach(n -> n.setRead(true));
@@ -106,17 +136,28 @@ public class NotificationServiceImpl implements NotificationService {
             default -> throw new UnauthorizedException(
                     "Ce rôle n'est pas autorisé à modifier les notifications.");
         }
+
+        return getNotifications();
     }
 
     @Override
     @Transactional
-// Deletes one notification after ownership verification by role.
-    public void delete(String notificationId) {
+    // Checks utilisateur notifs first (réclamations), then dispatches by role.
+    public List<NotificationResponse> deleteNotification(String notificationId) {
         Long id = parseIdentifier(notificationId, "id");
         Utilisateur user = currentUserService.getAuthenticatedUser();
+
+        // NotificationUtilisateur couvre tous les rôles (réclamations)
+        NotificationUtilisateur userNotif = userNotificationRepository
+                .findByIdAndUtilisateurId(id, user.getId()).orElse(null);
+        if (userNotif != null) {
+            userNotificationRepository.delete(userNotif);
+            return getNotifications();
+        }
+
         switch (user.getRole()) {
             case PATIENT -> {
-                Patient patient = requirePatient(user);
+                Patient patient = (Patient) user;
                 NotificationPatient n = patientRepository
                         .findByIdAndPatientId(id, patient.getId())
                         .orElseThrow(() -> new ResourceNotFoundException(
@@ -134,21 +175,15 @@ public class NotificationServiceImpl implements NotificationService {
             default -> throw new UnauthorizedException(
                     "Ce rôle n'est pas autorisé à supprimer les notifications.");
         }
+
+        return getNotifications();
     }
 
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
-// Verifies user role and returns patient instance.
-    private Patient requirePatient(Utilisateur user) {
-        if (user.getRole() != Role.PATIENT || !(user instanceof Patient patient)) {
-            throw new UnauthorizedException("Only patients can access these notifications.");
-        }
-        return patient;
-    }
-
-// Resolves pharmacy from an authenticated pharmacy staff member.
+    // Resolves pharmacy from an authenticated pharmacy staff member.
     private Pharmacie requirePharmacie(Utilisateur user) {
         if (!(user instanceof EmployePharmacie employe)) {
             throw new UnauthorizedException(
@@ -157,7 +192,7 @@ public class NotificationServiceImpl implements NotificationService {
         return employe.getPharmacie();
     }
 
-// Parses one numeric identifier from a string path variable.
+    // Parses one numeric identifier from a string path variable.
     private Long parseIdentifier(String value, String fieldName) {
         if (value == null || value.isBlank()) {
             throw new BadRequestException(fieldName + " is required");

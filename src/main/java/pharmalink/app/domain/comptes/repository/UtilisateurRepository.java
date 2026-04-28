@@ -15,6 +15,9 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     // Charge un utilisateur par email pour l authentification.
     Optional<Utilisateur> findByEmail(String email);
 
+    // Charge un utilisateur par email sans sensibilite a la casse.
+    Optional<Utilisateur> findByEmailIgnoreCase(String email);
+
     // Recherche un utilisateur a partir de son token de verification email.
     Optional<Utilisateur> findByEmailVerificationToken(String token);
 

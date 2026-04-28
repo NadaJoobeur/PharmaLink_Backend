@@ -16,28 +16,26 @@ public class NotificationController {
     private final NotificationService notificationService;
 
     @GetMapping
-// Returns notifications visible to the authenticated user.
+    // Returns notifications visible to the authenticated user.
     public ResponseEntity<List<NotificationResponse>> getNotifications() {
         return ResponseEntity.ok(notificationService.getNotifications());
     }
 
     @PatchMapping("/{id}/read")
-// Marks one notification as read.
+    // Marks one notification as read.
     public ResponseEntity<NotificationResponse> markAsRead(@PathVariable String id) {
         return ResponseEntity.ok(notificationService.markAsRead(id));
     }
 
     @PatchMapping("/read-all")
-// Marks all notifications as read for the authenticated user.
-    public ResponseEntity<Void> markAllRead() {
-        notificationService.markAllRead();
-        return ResponseEntity.noContent().build();
+    // Marks all notifications as read for the authenticated user.
+    public ResponseEntity<List<NotificationResponse>> markAllAsRead() {
+        return ResponseEntity.ok(notificationService.markAllAsRead());
     }
 
     @DeleteMapping("/{id}")
-// Deletes one notification.
-    public ResponseEntity<Void> delete(@PathVariable String id) {
-        notificationService.delete(id);
-        return ResponseEntity.noContent().build();
+    // Deletes one notification for current authenticated user.
+    public ResponseEntity<List<NotificationResponse>> delete(@PathVariable String id) {
+        return ResponseEntity.ok(notificationService.deleteNotification(id));
     }
 }

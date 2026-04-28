@@ -1,21 +1,29 @@
 package pharmalink.app.features.reclamations.service;
 
 import java.util.List;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
+import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.Assistant;
 import pharmalink.app.domain.comptes.model.PermissionAssistant;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
+import pharmalink.app.domain.notifications.model.NotificationUtilisateur;
+import pharmalink.app.domain.notifications.model.TypeNotification;
+import pharmalink.app.domain.notifications.repository.NotificationUtilisateurRepository;
 import pharmalink.app.domain.reclamations.model.Reclamation;
 import pharmalink.app.domain.reclamations.model.RoleSourceReclamation;
+import pharmalink.app.domain.reclamations.model.StatutReclamation;
 import pharmalink.app.domain.reclamations.model.TypeReclamation;
 import pharmalink.app.domain.reclamations.repository.ReclamationRepository;
 import pharmalink.app.features.reclamations.dto.CreerReclamationRequest;
 import pharmalink.app.features.reclamations.dto.ReclamationResponse;
+import pharmalink.app.features.reclamations.dto.TraiterReclamationRequest;
 import pharmalink.app.features.reclamations.mapper.ReclamationMapper;
 import pharmalink.app.security.CurrentUserService;
 
@@ -27,10 +35,12 @@ public class ReclamationServiceImpl implements ReclamationService {
     private final ReclamationRepository reclamationRepository;
     private final ReclamationMapper reclamationMapper;
     private final CurrentUserService currentUserService;
+    private final UtilisateurRepository utilisateurRepository;
+    private final NotificationUtilisateurRepository notificationUtilisateurRepository;
 
     @Override
     @Transactional
-// Creates a reclamation after applying request contract validations.
+    // Creates a reclamation after applying request contract validations.
     public ReclamationResponse create(CreerReclamationRequest request) {
         Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
@@ -67,7 +77,7 @@ public class ReclamationServiceImpl implements ReclamationService {
 
     @Override
     @Transactional(readOnly = true)
-// Returns reclamations for the authenticated sender email.
+    // Returns reclamations for the authenticated sender email.
     public List<ReclamationResponse> getCurrentUserReclamations() {
         Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
@@ -80,7 +90,38 @@ public class ReclamationServiceImpl implements ReclamationService {
                 .toList();
     }
 
-// Requires the matching assistant permission before shared reclamation actions.
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReclamationResponse> getAllReclamationsForAdmin() {
+        return reclamationRepository.findAllByOrderByCreatedAtDesc()
+                .stream()
+                .map(reclamationMapper::toResponse)
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public ReclamationResponse respondToReclamation(Long reclamationId, TraiterReclamationRequest request) {
+        Reclamation reclamation = reclamationRepository.findById(reclamationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Reclamation not found with id: " + reclamationId));
+
+        String response = normalizeResponse(request.getResponse());
+        StatutReclamation nextStatus = StatutReclamation.fromApiValue(request.getNextStatus());
+
+        if (nextStatus == StatutReclamation.OPEN) {
+            throw new BadRequestException("nextStatus must be en_cours or traitee");
+        }
+
+        reclamation.setResponse(response);
+        reclamation.setStatus(nextStatus);
+        reclamation.setRespondedAt(LocalDateTime.now());
+
+        Reclamation savedReclamation = reclamationRepository.save(reclamation);
+        createStatusChangeNotification(savedReclamation);
+        return reclamationMapper.toResponse(savedReclamation);
+    }
+
+    // Requires the matching assistant permission before shared reclamation actions.
     private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
         if (!(authenticatedUser instanceof Assistant assistant)) {
             return;
@@ -91,7 +132,7 @@ public class ReclamationServiceImpl implements ReclamationService {
         }
     }
 
-// Resolves the persisted source role from the authenticated account and rejects mismatches.
+    // Resolves the persisted source role from the authenticated account and rejects mismatches.
     private RoleSourceReclamation resolveAuthenticatedSourceRole(Utilisateur authenticatedUser, String requestedSourceRole) {
         RoleSourceReclamation authenticatedSourceRole = switch (authenticatedUser.getRole()) {
             case PATIENT -> RoleSourceReclamation.PATIENT;
@@ -109,7 +150,7 @@ public class ReclamationServiceImpl implements ReclamationService {
         return authenticatedSourceRole;
     }
 
-// Applies conditional validation for custom claim type field.
+    // Applies conditional validation for custom claim type field.
     private String normalizeCustomClaimType(TypeReclamation claimType, String customClaimType) {
         if (claimType != TypeReclamation.AUTRE) {
             return null;
@@ -127,7 +168,7 @@ public class ReclamationServiceImpl implements ReclamationService {
         return normalized;
     }
 
-// Normalizes optional pharmacy name.
+    // Normalizes optional pharmacy name.
     private String normalizePharmacyName(String pharmacyName) {
         if (pharmacyName == null || pharmacyName.isBlank()) {
             return null;
@@ -135,6 +176,46 @@ public class ReclamationServiceImpl implements ReclamationService {
 
         return pharmacyName.trim();
     }
+
+    // Validates and normalizes admin response text.
+    private String normalizeResponse(String response) {
+        if (response == null || response.isBlank()) {
+            throw new BadRequestException("response is required");
+        }
+
+        String normalized = response.trim();
+        if (normalized.length() < 5 || normalized.length() > 2000) {
+            throw new BadRequestException("response length must be between 5 and 2000");
+        }
+
+        return normalized;
+    }
+
+    // Emits one notification to reclamation sender when admin updates status.
+    private void createStatusChangeNotification(Reclamation reclamation) {
+        Utilisateur sender = utilisateurRepository.findByEmailIgnoreCase(reclamation.getSenderEmail())
+                .orElse(null);
+
+        if (sender == null) {
+            return;
+        }
+
+        String statusLabel = toFrenchStatusLabel(reclamation.getStatus());
+        NotificationUtilisateur notification = new NotificationUtilisateur();
+        notification.setUtilisateur(sender);
+        notification.setType(TypeNotification.ALERT);
+        notification.setTitle("Réclamation mise à jour");
+        notification.setMessage("Votre réclamation #" + reclamation.getId() + " est maintenant " + statusLabel + ".");
+        notification.setRead(false);
+
+        notificationUtilisateurRepository.save(notification);
+    }
+
+    private String toFrenchStatusLabel(StatutReclamation status) {
+        return switch (status) {
+            case OPEN -> "nouvelle";
+            case IN_PROGRESS -> "en cours";
+            case RESOLVED -> "traitée";
+        };
+    }
 }
-
-
