@@ -63,6 +63,8 @@ public class ReservationMapper {
         return LigneReservationResponse.builder()
                 .medicationId(med.getId())
                 .medicationName(med.getNomCommercial())
+                .dci(med.getDci())
+                .laboratoire(med.getLaboratoire())
                 .dosage(dosageAffiche)
                 .quantity(ligne.getQuantity())
                 .build();

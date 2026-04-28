@@ -144,10 +144,28 @@ public class StockServiceImpl implements StockService {
 
     // Crée une notification STOCK_RUPTURE ou STOCK_FAIBLE si le seuil est atteint.
     private void verifierEtNotifierStock(Stock stock) {
-        int quantite = stock.getQuantite();
-        int seuil    = stock.getSeuilAlerte();
-        String nom   = stock.getMedicament().getNomCommercial();
-        Pharmacie pharmacie = stock.getPharmacie();
+        int        quantite  = stock.getQuantite();
+        int        seuil     = stock.getSeuilAlerte();
+        Medicament med       = stock.getMedicament();
+        String     nom       = med.getNomCommercial();
+        // Valeurs optionnelles — remplacées par "—" si absentes pour un affichage propre.
+        String     dci       = med.getDci()          != null ? med.getDci()                    : "—";
+        String     labo      = med.getLaboratoire()  != null ? med.getLaboratoire()            : "—";
+        String     forme     = med.getForme()        != null ? med.getForme().name()           : "—";
+        String     dosage    = construireDosage(med.getDosage(), med.getUniteDosage());
+        String     prix      = stock.getPrixVente()  != null ? stock.getPrixVente().toPlainString() : "—";
+        Pharmacie  pharmacie = stock.getPharmacie();
+
+        // Format structuré lu par parseStockDetails() côté frontend.
+        // Chaque paire CLÉ:valeur est séparée par "|" — les ":" dans les valeurs sont exclus.
+        String details = "Nom:"        + nom
+                + "|DCI:"              + dci
+                + "|Laboratoire:"      + labo
+                + "|Forme:"            + forme
+                + "|Dosage:"           + dosage
+                + "|Prix:"             + prix
+                + "|Quantité:"         + quantite
+                + "|Seuil:"            + seuil;
 
         if (quantite == 0) {
             notificationPharmacieService.creerNotification(
@@ -155,7 +173,7 @@ public class StockServiceImpl implements StockService {
                     TypeNotificationPharmacie.STOCK_RUPTURE,
                     "Rupture de stock",
                     "Le médicament " + nom + " est en rupture de stock.",
-                    "Quantité actuelle : 0 unité.",
+                    details,
                     stock.getId()
             );
         } else if (quantite <= seuil) {
@@ -164,15 +182,21 @@ public class StockServiceImpl implements StockService {
                     TypeNotificationPharmacie.STOCK_FAIBLE,
                     "Stock faible",
                     "Le stock de " + nom + " est faible.",
-                    "Quantité actuelle : " + quantite + " unité(s). Seuil d'alerte : " + seuil + ".",
+                    details,
                     stock.getId()
             );
         }
-    }
-
+}
     // -------------------------------------------------------------------------
     // Helpers partagés
     // -------------------------------------------------------------------------
+
+    // Assemble le dosage et son unité en une chaîne lisible (ex : "500 mg").
+    private String construireDosage(String dosage, String uniteDosage) {
+        if (dosage == null || dosage.isBlank()) return "—";
+        if (uniteDosage == null || uniteDosage.isBlank()) return dosage.trim();
+        return dosage.trim() + " " + uniteDosage.trim();
+    }
 
     // Charge une pharmacie existante à partir de son identifiant.
     private Pharmacie findPharmacieById(Long pharmacieId) {

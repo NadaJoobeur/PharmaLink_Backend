@@ -34,6 +34,12 @@ public class ReclamationController {
     public ResponseEntity<List<ReclamationResponse>> getCurrentUserReclamations() {
         return ResponseEntity.ok(reclamationService.getCurrentUserReclamations());
     }
+
+    @GetMapping("/{id}")
+// Returns one reclamation by ID — only accessible by its sender.
+    public ResponseEntity<ReclamationResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(reclamationService.getById(id));
+    }
 }
 
 

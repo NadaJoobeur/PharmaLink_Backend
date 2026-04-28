@@ -121,6 +121,21 @@ public class ReclamationServiceImpl implements ReclamationService {
         return reclamationMapper.toResponse(savedReclamation);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    // Returns one reclamation after verifying that it belongs to the authenticated sender.
+    public ReclamationResponse getById(Long id) {
+        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+        Reclamation reclamation = reclamationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Réclamation introuvable : " + id));
+
+        if (!reclamation.getSenderEmail().equalsIgnoreCase(authenticatedEmail)) {
+            throw new UnauthorizedException("Accès refusé à la réclamation : " + id);
+        }
+
+        return reclamationMapper.toResponse(reclamation);
+    }
+
     // Requires the matching assistant permission before shared reclamation actions.
     private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
         if (!(authenticatedUser instanceof Assistant assistant)) {
@@ -193,7 +208,8 @@ public class ReclamationServiceImpl implements ReclamationService {
 
     // Emits one notification to reclamation sender when admin updates status.
     private void createStatusChangeNotification(Reclamation reclamation) {
-        Utilisateur sender = utilisateurRepository.findByEmailIgnoreCase(reclamation.getSenderEmail())
+        Utilisateur sender = utilisateurRepository
+                .findByEmailIgnoreCase(reclamation.getSenderEmail())
                 .orElse(null);
 
         if (sender == null) {
@@ -201,21 +217,54 @@ public class ReclamationServiceImpl implements ReclamationService {
         }
 
         String statusLabel = toFrenchStatusLabel(reclamation.getStatus());
+
+        // Pour le type AUTRE, affiche le libellé personnalisé saisi par l'utilisateur.
+        String claimTypeLabel = (reclamation.getClaimType() == TypeReclamation.AUTRE
+                && reclamation.getCustomClaimType() != null)
+                ? reclamation.getCustomClaimType()
+                : toFrenchClaimTypeLabel(reclamation.getClaimType());
+
         NotificationUtilisateur notification = new NotificationUtilisateur();
         notification.setUtilisateur(sender);
         notification.setType(TypeNotification.ALERT);
         notification.setTitle("Réclamation mise à jour");
-        notification.setMessage("Votre réclamation #" + reclamation.getId() + " est maintenant " + statusLabel + ".");
+        notification.setMessage(
+                "Votre réclamation #" + reclamation.getId()
+                + " (" + claimTypeLabel + ")"
+                + " est maintenant " + statusLabel + "."
+        );
+        // reservationId réutilisé comme referenceId — permet au frontend de naviguer vers la réclamation.
+        notification.setReservationId(reclamation.getId());
         notification.setRead(false);
 
         notificationUtilisateurRepository.save(notification);
     }
 
+    // Retourne un libellé court en français pour chaque type de réclamation.
+    private String toFrenchClaimTypeLabel(TypeReclamation claimType) {
+        return switch (claimType) {
+            case RESERVATION_SUIVI       -> "Réservation non mise à jour";
+            case MEDICAMENT_INDISPONIBLE -> "Médicament non trouvé";
+            case ORDONNANCE_VERIFICATION -> "Problème d'ordonnance";
+            case RETARD_RETRAIT          -> "Retard de traitement";
+            case FACTURATION             -> "Erreur de facturation";
+            case COMPTE_PATIENT          -> "Blocage de compte patient";
+            case STOCK_SYNC              -> "Incohérence de stock";
+            case RESERVATION_QUEUE       -> "Flux des réservations";
+            case ASSISTANT_ACCESS        -> "Accès assistant bloqué";
+            case NOTIFICATION_BUG        -> "Notifications incorrectes";
+            case CATALOGUE_UPDATE        -> "Mise à jour catalogue";
+            case COMPTE_PHARMACIE        -> "Compte pharmacie";
+            case AUTRE                   -> "Autre";
+        };
+    }
+
+    // Retourne le libellé français du statut de réclamation affiché dans la notification.
     private String toFrenchStatusLabel(StatutReclamation status) {
         return switch (status) {
-            case OPEN -> "nouvelle";
+            case OPEN        -> "nouvelle";
             case IN_PROGRESS -> "en cours";
-            case RESOLVED -> "traitée";
+            case RESOLVED    -> "traitée";
         };
     }
 }

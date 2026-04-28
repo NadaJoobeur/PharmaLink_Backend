@@ -8,9 +8,13 @@ import lombok.Getter;
 // Represents one medication line in reservation API responses.
 public class LigneReservationResponse {
 
-    private Long medicationId;
+    private Long   medicationId;
     private String medicationName;
-    private String dosage;
+    // Dénomination commune internationale — exposée pour l'affichage dans les notifications.
+    private String dci;
+    // Laboratoire fabricant — exposé pour l'affichage dans les notifications.
+    private String laboratoire;
+    private String  dosage;
     private Integer quantity;
 }
 

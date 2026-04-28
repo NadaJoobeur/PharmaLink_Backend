@@ -27,6 +27,11 @@ public interface ReclamationService {
      * Applies an admin response and updates reclamation status.
      */
     ReclamationResponse respondToReclamation(Long reclamationId, TraiterReclamationRequest request);
+
+    /**
+     * Returns one reclamation by ID — accessible only by its sender.
+     */
+    ReclamationResponse getById(Long id);
 }
 
 
