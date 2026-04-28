@@ -18,6 +18,7 @@ import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
 import pharmalink.app.domain.notifications.model.NotificationPatient;
 import pharmalink.app.domain.notifications.model.TypeNotification;
+import pharmalink.app.domain.notifications.model.TypeNotificationPharmacie;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
 import pharmalink.app.domain.ordonnances.model.Ordonnance;
 import pharmalink.app.domain.ordonnances.model.StatutOrdonnance;
@@ -27,6 +28,7 @@ import pharmalink.app.domain.reservations.model.LigneReservation;
 import pharmalink.app.domain.reservations.model.Reservation;
 import pharmalink.app.domain.reservations.model.StatutReservation;
 import pharmalink.app.domain.reservations.repository.ReservationRepository;
+import pharmalink.app.features.notifications.service.NotificationPharmacieService;
 import pharmalink.app.features.reservations.dto.CreerReservationMedicamentRequest;
 import pharmalink.app.features.reservations.dto.CreerReservationRequest;
 import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequest;
@@ -39,15 +41,14 @@ import pharmalink.app.security.CurrentUserService;
 // Implémente le cycle de vie des réservations avec contrôle d'accès par rôle.
 public class ReservationServiceImpl implements ReservationService {
 
-    // Note : les constantes EnumSet de validation ont été déplacées dans StatutReservation
-    // sous forme de matrice de transitions — voir peutTransitionnerVersStaff() et peutTransitionnerVersPatient().
-
     private final ReservationRepository reservationRepository;
     private final PharmacieRepository pharmacieRepository;
     private final MedicamentRepository medicationRepository;
     private final ReservationMapper reservationMapper;
     private final CurrentUserService currentUserService;
     private final NotificationPatientRepository notificationRepository;
+    // Service interne — crée les notifications pharmacie sans exposer de contrôleur dédié.
+    private final NotificationPharmacieService notificationPharmacieService;
 
     @Override
     @Transactional
@@ -94,11 +95,21 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         Reservation reservationSauvegardee = reservationRepository.save(reservation);
-        creerNotification(
+
+        // Notifie le patient que sa réservation a été enregistrée.
+        creerNotificationPatient(
                 patient,
                 reservationSauvegardee.getId(),
                 "Réservation créée",
                 "Votre réservation #" + reservationSauvegardee.getId() + " est en attente de confirmation."
+        );
+
+        // Notifie la pharmacie qu'une nouvelle réservation attend sa confirmation.
+        notifierPharmacie(
+                reservationSauvegardee,
+                TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
+                "Nouvelle réservation",
+                "La réservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
         );
 
         return reservationMapper.toResponse(reservationSauvegardee);
@@ -165,31 +176,48 @@ public class ReservationServiceImpl implements ReservationService {
         Reservation reservationMiseAJour = reservationRepository.save(reservation);
 
         // 4. Notifie le patient.
-        creerNotification(
+        creerNotificationPatient(
                 reservationMiseAJour.getPatient(),
                 reservationMiseAJour.getId(),
                 construireTitreNotification(nouveauStatut),
                 construireMessageNotification(reservationMiseAJour, nouveauStatut)
         );
 
+        // 5. Notifie la pharmacie si le patient annule sa réservation.
+        if (nouveauStatut == StatutReservation.CANCELLED
+                && utilisateurConnecte.getRole() == Role.PATIENT) {
+            notifierPharmacie(
+                    reservationMiseAJour,
+                    TypeNotificationPharmacie.RESERVATION_ANNULEE,
+                    "Réservation annulée",
+                    "La réservation #" + reservationMiseAJour.getId() + " a été annulée par le patient."
+            );
+        }
+
+        // 6. Notifie la pharmacie quand une réservation expire.
+        if (nouveauStatut == StatutReservation.EXPIRED) {
+            notifierPharmacie(
+                    reservationMiseAJour,
+                    TypeNotificationPharmacie.RESERVATION_EXPIREE,
+                    "Réservation expirée",
+                    "La réservation #" + reservationMiseAJour.getId() + " a expiré sans récupération."
+            );
+        }
+
         return reservationMapper.toResponse(reservationMiseAJour);
     }
 
     // -------------------------------------------------------------------------
-    // Validation des transitions de statut (RESA-04)
+    // Validation des transitions de statut
     // -------------------------------------------------------------------------
 
-    /**
-     * Point d'entrée de validation : délègue selon le rôle de l'utilisateur connecté.
-     * La logique des transitions légales est portée par l'enum StatutReservation.
-     */
+    // Point d'entrée de validation — délègue selon le rôle de l'utilisateur connecté.
     private void validerTransition(Role role, Reservation reservation, StatutReservation nouveauStatut) {
         if (role == Role.PATIENT) {
             validerTransitionPatient(reservation, nouveauStatut);
             return;
         }
         if (role == Role.PHARMACIEN || role == Role.ASSISTANT || role == Role.ADMIN) {
-            // L'admin applique les mêmes règles de transition que le pharmacien.
             validerTransitionStaff(reservation, nouveauStatut);
             return;
         }
@@ -197,11 +225,7 @@ public class ReservationServiceImpl implements ReservationService {
                 "Ce rôle n'est pas autorisé à modifier le statut d'une réservation.");
     }
 
-    /**
-     * Valide la transition demandée par le patient.
-     * Délègue à StatutReservation.peutTransitionnerVersPatient() qui contient la matrice.
-     * Exemple de refus : tenter d'annuler une réservation déjà REFUSED ou RETRIEVED.
-     */
+    // Valide la transition demandée par le patient via la matrice dans StatutReservation.
     private void validerTransitionPatient(Reservation reservation, StatutReservation nouveauStatut) {
         if (!reservation.getStatus().peutTransitionnerVersPatient(nouveauStatut)) {
             throw new BadRequestException(
@@ -211,11 +235,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    /**
-     * Valide la transition demandée par le personnel pharmacie.
-     * Délègue à StatutReservation.peutTransitionnerVersStaff() qui contient la matrice.
-     * Exemple de refus : tenter de confirmer une réservation déjà REFUSED.
-     */
+    // Valide la transition demandée par le personnel pharmacie via la matrice dans StatutReservation.
     private void validerTransitionStaff(Reservation reservation, StatutReservation nouveauStatut) {
         if (!reservation.getStatus().peutTransitionnerVersStaff(nouveauStatut)) {
             throw new BadRequestException(
@@ -226,17 +246,10 @@ public class ReservationServiceImpl implements ReservationService {
     }
 
     // -------------------------------------------------------------------------
-    // Logique métier de mise à jour de statut (RESA-03)
+    // Logique métier de mise à jour de statut
     // -------------------------------------------------------------------------
 
-    /**
-     * Applique les champs métier sur la réservation selon le statut entrant.
-     *
-     * - CONFIRMED  → enregistre la date de confirmation.
-     * - REFUSED    → valide et enregistre le motif de refus (obligatoire).
-     * - RETRIEVED  → confirmedAt est conservé tel quel, rien à modifier.
-     * - CANCELLED / EXPIRED → aucun champ supplémentaire.
-     */
+    // Applique les champs métier sur la réservation selon le statut entrant.
     private void appliquerChampsMetier(
             Reservation reservation,
             StatutReservation nouveauStatut,
@@ -246,10 +259,9 @@ public class ReservationServiceImpl implements ReservationService {
             case CONFIRMED -> {
                 LocalDateTime maintenant = LocalDateTime.now();
                 reservation.setConfirmedAt(maintenant);
-                // Expiration calculee depuis la confirmation (pas la creation) : le patient a 24h pour venir.
+                // Expiration calculée depuis la confirmation : le patient a 24h pour venir.
                 reservation.setExpiresAt(maintenant.plusHours(24));
             }
-
             case REFUSED -> {
                 String motifNormalise = normaliserVersNull(motifRefus);
                 if (motifNormalise == null) {
@@ -258,18 +270,16 @@ public class ReservationServiceImpl implements ReservationService {
                 }
                 reservation.setRefusalReason(motifNormalise);
             }
-
-            // RETRIEVED : confirmedAt reste intact — la date de confirmation initiale est conservée.
-            // CANCELLED, EXPIRED : aucun champ métier supplémentaire à renseigner.
+            // RETRIEVED, CANCELLED, EXPIRED : aucun champ métier supplémentaire.
             default -> { /* rien à faire */ }
         }
     }
 
     // -------------------------------------------------------------------------
-    // Notifications
+    // Notifications patient
     // -------------------------------------------------------------------------
 
-    // Retourne un titre de notification lisible selon le statut appliqué.
+    // Retourne un titre de notification patient lisible selon le statut appliqué.
     private String construireTitreNotification(StatutReservation statut) {
         return switch (statut) {
             case CONFIRMED -> "Réservation confirmée";
@@ -296,6 +306,31 @@ public class ReservationServiceImpl implements ReservationService {
             case CANCELLED -> "Votre réservation #" + id + " a été annulée.";
             default        -> "Le statut de votre réservation #" + id + " a été mis à jour.";
         };
+    }
+
+    // Persiste une notification patient liée à un événement de réservation.
+    private void creerNotificationPatient(Patient patient, Long reservationId,
+                                          String titre, String message) {
+        NotificationPatient notification = new NotificationPatient();
+        notification.setPatient(patient);
+        notification.setType(TypeNotification.RESERVATION);
+        notification.setTitle(titre);
+        notification.setMessage(message);
+        notification.setRead(false);
+        notification.setReservationId(reservationId);
+        notificationRepository.save(notification);
+    }
+
+    // -------------------------------------------------------------------------
+    // Notifications pharmacie
+    // -------------------------------------------------------------------------
+
+    // Crée une notification pharmacie liée à une réservation avec son identifiant comme référence.
+    private void notifierPharmacie(Reservation reservation, TypeNotificationPharmacie type,
+                                   String titre, String message) {
+        notificationPharmacieService.creerNotification(
+                reservation.getPharmacie(), type, titre, message, null, reservation.getId()
+        );
     }
 
     // -------------------------------------------------------------------------
@@ -399,17 +434,5 @@ public class ReservationServiceImpl implements ReservationService {
         if (valeur == null) return null;
         String trimmed = valeur.trim();
         return trimmed.isEmpty() ? null : trimmed;
-    }
-
-    // Persiste une notification patient liée à un événement de réservation.
-    private void creerNotification(Patient patient, Long reservationId, String titre, String message) {
-        NotificationPatient notification = new NotificationPatient();
-        notification.setPatient(patient);
-        notification.setType(TypeNotification.RESERVATION);
-        notification.setTitle(titre);
-        notification.setMessage(message);
-        notification.setRead(false);
-        notification.setReservationId(reservationId);
-        notificationRepository.save(notification);
     }
 }

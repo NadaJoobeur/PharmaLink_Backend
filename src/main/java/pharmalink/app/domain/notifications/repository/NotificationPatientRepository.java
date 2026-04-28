@@ -15,6 +15,10 @@ public interface NotificationPatientRepository extends JpaRepository<Notificatio
 
 // Loads one notification by identifier and patient ownership.
     Optional<NotificationPatient> findByIdAndPatientId(Long id, Long patientId);
+
+// Loads all unread notifications of one patient — used by markAllRead.
+    List<NotificationPatient> findByPatientIdAndReadFalse(Long patientId);
 }
+
 
 
