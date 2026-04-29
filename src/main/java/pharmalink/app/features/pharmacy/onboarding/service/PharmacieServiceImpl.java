@@ -10,6 +10,8 @@ import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieRegisterRequest;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieResponse;
 
+import java.util.Locale;
+
 // Implemente la soumission initiale d'une demande pharmacie et de ses documents.
 @Service
 @RequiredArgsConstructor
@@ -23,13 +25,15 @@ public class PharmacieServiceImpl implements PharmacieService {
     @Override
     // Enregistre la pharmacie puis stocke les pieces justificatives associees.
     public PharmacieResponse register(PharmacieRegisterRequest request) {
-        if (pharmacieRepository.existsByOwnerEmail(request.getOwnerEmail())) {
+        String normalizedOwnerEmail = normalizeEmail(request.getOwnerEmail());
+
+        if (pharmacieRepository.existsByOwnerEmailIgnoreCase(normalizedOwnerEmail)) {
             throw new RuntimeException(
                     "Une demande existe deja pour cet email : " + request.getOwnerEmail()
             );
         }
 
-        Pharmacie pharmacie = buildPharmacie(request);
+        Pharmacie pharmacie = buildPharmacie(request, normalizedOwnerEmail);
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
 
         try {
@@ -58,7 +62,7 @@ public class PharmacieServiceImpl implements PharmacieService {
     }
 
     // Prepare l entite pharmacie avant son premier enregistrement.
-    private Pharmacie buildPharmacie(PharmacieRegisterRequest request) {
+    private Pharmacie buildPharmacie(PharmacieRegisterRequest request, String normalizedOwnerEmail) {
         Pharmacie pharmacie = new Pharmacie();
 
         pharmacie.setNom(request.getNom());
@@ -76,7 +80,7 @@ public class PharmacieServiceImpl implements PharmacieService {
 
         pharmacie.setOwnerNom(request.getOwnerNom());
         pharmacie.setOwnerPrenom(request.getOwnerPrenom());
-        pharmacie.setOwnerEmail(request.getOwnerEmail());
+        pharmacie.setOwnerEmail(normalizedOwnerEmail);
         pharmacie.setOwnerTelephone(request.getOwnerTelephone());
 
         pharmacie.setStatut(StatutPharmacie.EN_ATTENTE);
@@ -84,5 +88,9 @@ public class PharmacieServiceImpl implements PharmacieService {
         pharmacie.setMotifRefus(null);
 
         return pharmacie;
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }

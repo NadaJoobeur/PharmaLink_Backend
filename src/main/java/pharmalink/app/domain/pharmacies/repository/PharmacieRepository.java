@@ -16,6 +16,8 @@ public interface PharmacieRepository extends JpaRepository<Pharmacie, Long> {
 
     boolean existsByOwnerEmail(String ownerEmail);
 
+    boolean existsByOwnerEmailIgnoreCase(String ownerEmail);
+
     List<Pharmacie> findByStatut(StatutPharmacie statut);
 
     List<Pharmacie> findByStatutInOrderByNomAsc(Collection<StatutPharmacie> statuts);
