@@ -2,10 +2,12 @@ package pharmalink.app;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 import pharmalink.app.config.DotenvConfig;
 
 @SpringBootApplication
+@EnableAsync
 // Point d'entree principal qui demarre l'application Spring Boot.
 public class AppApplication {
 

@@ -3,11 +3,13 @@ package pharmalink.app.shared.mail;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Async;
 
 /**
  * Ce service centralise l'envoi des emails de l'application.
@@ -15,6 +17,7 @@ import org.springframework.stereotype.Service;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 // Centralise l'envoi des emails applicatifs et la construction de leurs contenus.
 public class EmailService {
 
@@ -28,6 +31,7 @@ public class EmailService {
      * Le contenu est envoyé en HTML.
      */
 // Envoie l'email d'activation du compte pharmacien proprietaire.
+    @Async
     public void sendPharmacyActivationEmail(
             String toEmail,
             String ownerFullName,
@@ -45,7 +49,7 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Erreur lors de l'envoi de l'email d'activation", e);
+            log.error("Erreur lors de l'envoi de l'email d'activation vers {}", toEmail, e);
         }
     }
 
@@ -54,6 +58,7 @@ public class EmailService {
      * Le contenu est envoyé en HTML avec le motif du refus.
      */
 // Envoie l'email de refus d'une demande pharmacie.
+    @Async
     public void sendPharmacyRejectionEmail(
             String toEmail,
             String ownerFullName,
@@ -71,7 +76,7 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Erreur lors de l'envoi de l'email de refus", e);
+            log.error("Erreur lors de l'envoi de l'email de refus vers {}", toEmail, e);
         }
     }
 
@@ -80,6 +85,7 @@ public class EmailService {
      * Le contenu est envoyé en HTML.
      */
 // Envoie l'email d'activation du compte assistant.
+    @Async
     public void sendAssistantActivationEmail(
             String toEmail,
             String assistantFullName,
@@ -97,7 +103,7 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Erreur lors de l'envoi de l'email d'activation assistant", e);
+            log.error("Erreur lors de l'envoi de l'email d'activation assistant vers {}", toEmail, e);
         }
     }
 
@@ -106,6 +112,7 @@ public class EmailService {
      * Elle est prÃ©vue pour le flow de vÃ©rification email gÃ©nÃ©rique.
      */
 // Envoie un email simple de verification de compte.
+    @Async
     public void sendAccountVerificationEmail(String to, String from, String verificationLink) {
         String subject = "Verify your MedFinder account";
         String body = "Welcome to MedFinder. Click this link to verify your account: " + verificationLink;
@@ -118,6 +125,7 @@ public class EmailService {
      * Elle utilise un email simple en texte brut.
      */
 // Envoie un email simple de reinitialisation du mot de passe.
+    @Async
     public void sendPasswordResetEmail(String to, String from, String resetLink) {
         String subject = "Reset your MedFinder password";
         String body = "You requested a password reset. Click this link to reset your password: " + resetLink;
@@ -130,6 +138,7 @@ public class EmailService {
      * Elle sert de base aux emails gÃ©nÃ©riques.
      */
 // Envoie un email texte brut a partir des parametres fournis.
+    @Async
     public void sendEmail(String to, String from, String subject, String body) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
@@ -140,7 +149,7 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (Exception ex) {
-            throw new IllegalStateException("Unable to send email.", ex);
+            log.error("Unable to send email to {} with subject {}", to, subject, ex);
         }
     }
 
@@ -230,7 +239,7 @@ public class EmailService {
 
             mailSender.send(message);
         } catch (MessagingException e) {
-            throw new RuntimeException("Erreur lors de l'envoi de l'email de creation admin", e);
+            log.error("Erreur lors de l'envoi de l'email de creation admin vers {}", toEmail, e);
         }
     }
 

@@ -12,6 +12,8 @@ import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieRegisterRequest;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacieResponse;
 
+import java.util.Locale;
+
 // Implemente la soumission initiale d'une demande pharmacie et de ses documents.
 @Service
 @RequiredArgsConstructor
@@ -96,6 +98,6 @@ public class PharmacieServiceImpl implements PharmacieService {
     }
 
     private String normalizeEmail(String email) {
-        return email == null ? null : email.trim().toLowerCase();
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }

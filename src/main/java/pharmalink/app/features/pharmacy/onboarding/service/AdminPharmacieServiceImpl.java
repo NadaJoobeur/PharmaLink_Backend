@@ -32,6 +32,7 @@ import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 // Ce fichier gere les actions admin sur les pharmacies.
@@ -109,17 +110,25 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         }
 
         String normalizedOwnerEmail = normalizeEmail(pharmacie.getOwnerEmail());
+        pharmacie.setOwnerEmail(normalizedOwnerEmail);
 
-        if (utilisateurRepository.existsByEmailIgnoreCase(normalizedOwnerEmail)) {
-            throw new BadRequestException("Un utilisateur existe deja avec cet email proprietaire");
+        Pharmacien existingPharmacien = pharmacienRepository.findByPharmacieId(pharmacie.getId()).orElse(null);
+
+        if (existingPharmacien == null) {
+            if (utilisateurRepository.findByEmailIgnoreCase(normalizedOwnerEmail).isPresent()) {
+                throw new BadRequestException("Un utilisateur existe deja avec cet email proprietaire");
+            }
+        } else if (!existingPharmacien.getEmail().equalsIgnoreCase(normalizedOwnerEmail)) {
+            throw new BadRequestException("Un compte pharmacien existe deja pour cette pharmacie avec un autre email");
         }
 
-        pharmacie.setOwnerEmail(normalizedOwnerEmail);
         pharmacie.setStatut(StatutPharmacie.APPROUVEE);
         pharmacie.setDateEnvoiLienActivation(LocalDateTime.now());
         pharmacie.setMotifRefus(null);
 
-        createPendingPharmacien(pharmacie);
+        if (existingPharmacien == null) {
+            createPendingPharmacien(pharmacie, normalizedOwnerEmail);
+        }
 
         String activationToken = jwtUtil.generatePharmacyActivationToken(
                 pharmacie.getId(),
@@ -193,12 +202,11 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
         return pharmacieMapper.toResponse(savedPharmacie);
     }
 
-    // Cree le compte pharmacien en attente d activation.
-    private void createPendingPharmacien(Pharmacie pharmacie) {
+    private void createPendingPharmacien(Pharmacie pharmacie, String ownerEmail) {
         Pharmacien pharmacien = new Pharmacien();
         pharmacien.setPrenom(pharmacie.getOwnerPrenom());
         pharmacien.setNom(pharmacie.getOwnerNom());
-        pharmacien.setEmail(pharmacie.getOwnerEmail());
+        pharmacien.setEmail(ownerEmail);
         pharmacien.setTelephone(pharmacie.getOwnerTelephone());
         pharmacien.setPassword(passwordEncoder.encode(UUID.randomUUID().toString()));
         pharmacien.setRole(pharmalink.app.domain.comptes.model.Role.PHARMACIEN);
@@ -307,6 +315,6 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
     }
 
     private String normalizeEmail(String email) {
-        return email == null ? null : email.trim().toLowerCase();
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 }
