@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MedFinder — Revue Accessibilité & Refonte Dashboard</title>
+<style>
+  :root {
+    --teal: #0d9488; --teal-light: #e6f4f3; --teal-dark: #0f766e;
+    --danger: #dc2626; --danger-light: #fef2f2;
+    --warning: #d97706; --warning-light: #fffbeb;
+    --success: #059669; --success-light: #ecfdf5;
+    --blue: #2563eb; --blue-light: #eff6ff;
+    --slate-50: #f8fafc; --slate-100: #f1f5f9; --slate-200: #e2e8f0;
+    --slate-400: #94a3b8; --slate-500: #64748b; --slate-600: #475569;
+    --slate-700: #334155; --slate-900: #0f172a;
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--slate-50); color: var(--slate-900); line-height: 1.6; }
+
+  .nav { background: var(--slate-900); padding: 0 2rem; display: flex; align-items: center; gap: 1.5rem; position: sticky; top: 0; z-index: 100; }
+  .nav__brand { font-size: 0.85rem; font-weight: 800; color: #5eead4; padding: 1rem 0; }
+  .nav__link { padding: 1rem 0.85rem; font-size: 0.78rem; font-weight: 500; color: #64748b; text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+  .nav__link:hover { color: #94a3b8; }
+
+  .hero { background: var(--slate-900); color: white; padding: 2.5rem 2rem; }
+  .hero__inner { max-width: 1100px; margin: 0 auto; }
+  .hero__tag { display: inline-block; background: rgba(220,38,38,.2); color: #fca5a5; font-size: 0.7rem; font-weight: 700; padding: 0.2rem 0.65rem; border-radius: 100px; margin-bottom: 0.85rem; text-transform: uppercase; letter-spacing: .08em; }
+  .hero__title { font-size: 1.8rem; font-weight: 800; margin-bottom: 0.4rem; }
+  .hero__sub { color: #64748b; font-size: 0.9rem; }
+  .hero__stats { display: flex; gap: 2rem; margin-top: 1.25rem; flex-wrap: wrap; }
+  .hero__stat { }
+  .hero__stat-val { font-size: 1.6rem; font-weight: 800; }
+  .hero__stat-lbl { font-size: 0.75rem; color: #64748b; }
+  .hero__stat--red .hero__stat-val   { color: #f87171; }
+  .hero__stat--amber .hero__stat-val { color: #fbbf24; }
+  .hero__stat--blue .hero__stat-val  { color: #60a5fa; }
+  .hero__stat--green .hero__stat-val { color: #34d399; }
+
+  .container { max-width: 1100px; margin: 0 auto; padding: 2.5rem 2rem; }
+  .section { margin-bottom: 3rem; }
+  .section-hd { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.3rem; }
+  .section-num { width: 26px; height: 26px; background: var(--teal); color: white; border-radius: 50%; font-size: 0.75rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .section-title { font-size: 1.2rem; font-weight: 700; color: var(--slate-900); }
+  .section-sub { color: var(--slate-500); font-size: 0.88rem; margin-bottom: 1.25rem; padding-left: 2.1rem; }
+
+  /* Finding cards */
+  .findings { display: flex; flex-direction: column; gap: 0.75rem; }
+  .finding { background: white; border: 1px solid var(--slate-200); border-radius: 8px; padding: 1rem 1.25rem; display: flex; gap: 1rem; align-items: flex-start; }
+  .finding--critical { border-left: 4px solid var(--danger); }
+  .finding--major    { border-left: 4px solid var(--warning); }
+  .finding--minor    { border-left: 4px solid var(--blue); }
+  .finding--good     { border-left: 4px solid var(--success); }
+  .finding__sev { font-size: 0.68rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; padding: 0.2rem 0.55rem; border-radius: 4px; white-space: nowrap; flex-shrink: 0; margin-top: 0.15rem; }
+  .finding--critical .finding__sev { background: var(--danger-light); color: var(--danger); }
+  .finding--major    .finding__sev { background: var(--warning-light); color: var(--warning); }
+  .finding--minor    .finding__sev { background: var(--blue-light); color: var(--blue); }
+  .finding--good     .finding__sev { background: var(--success-light); color: var(--success); }
+  .finding__body {}
+  .finding__title { font-size: 0.92rem; font-weight: 600; color: var(--slate-900); margin-bottom: 0.3rem; }
+  .finding__text { font-size: 0.84rem; color: var(--slate-600); line-height: 1.6; }
+  .finding__code { font-family: monospace; font-size: 0.78rem; background: var(--slate-100); padding: 0.1rem 0.4rem; border-radius: 3px; color: var(--slate-700); }
+
+  /* Contrast table */
+  .contrast-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: white; border: 1px solid var(--slate-200); border-radius: 8px; overflow: hidden; }
+  .contrast-table th { background: var(--slate-50); padding: 0.6rem 0.9rem; text-align: left; font-size: 0.73rem; text-transform: uppercase; letter-spacing: .06em; color: var(--slate-500); border-bottom: 1px solid var(--slate-200); }
+  .contrast-table td { padding: 0.65rem 0.9rem; border-bottom: 1px solid var(--slate-100); }
+  .contrast-table tr:last-child td { border-bottom: none; }
+  .pass { color: var(--success); font-weight: 700; }
+  .fail { color: var(--danger); font-weight: 700; }
+  .warn { color: var(--warning); font-weight: 700; }
+  .swatch { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch-dot { width: 12px; height: 12px; border-radius: 2px; border: 1px solid rgba(0,0,0,.12); display: inline-block; flex-shrink: 0; }
+
+  /* Terminology table */
+  .term-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: white; border: 1px solid var(--slate-200); border-radius: 8px; overflow: hidden; }
+  .term-table th { background: var(--slate-50); padding: 0.6rem 0.9rem; text-align: left; font-size: 0.73rem; text-transform: uppercase; letter-spacing: .06em; color: var(--slate-500); border-bottom: 1px solid var(--slate-200); }
+  .term-table td { padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--slate-100); vertical-align: top; }
+  .term-table tr:last-child td { border-bottom: none; }
+  .term-old { color: var(--danger); text-decoration: line-through; font-family: monospace; font-size: 0.82rem; }
+  .term-new { color: var(--success); font-weight: 600; font-family: monospace; font-size: 0.82rem; }
+  .term-why { color: var(--slate-500); font-size: 0.82rem; }
+
+  /* Priority list */
+  .priority-list { display: flex; flex-direction: column; gap: 0.65rem; }
+  .prio { background: white; border: 1px solid var(--slate-200); border-radius: 8px; padding: 0.9rem 1.1rem; display: flex; gap: 0.85rem; align-items: flex-start; }
+  .prio__num { width: 24px; height: 24px; border-radius: 50%; font-size: 0.72rem; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .prio__num--1 { background: var(--danger); color: white; }
+  .prio__num--2 { background: var(--warning); color: white; }
+  .prio__num--3 { background: var(--blue); color: white; }
+  .prio__num--4 { background: var(--teal); color: white; }
+  .prio__num--5 { background: var(--slate-500); color: white; }
+  .prio__title { font-size: 0.9rem; font-weight: 600; color: var(--slate-900); margin-bottom: 0.25rem; }
+  .prio__text  { font-size: 0.83rem; color: var(--slate-600); line-height: 1.55; }
+
+  /* ── NEW WIREFRAME ── */
+  .wf { background: white; border: 1px solid var(--slate-200); border-radius: 10px; overflow: hidden; font-family: var(--font); }
+  .wf-shell { display: flex; height: 580px; }
+  .wf-sidebar { width: 175px; background: #0f172a; flex-shrink: 0; padding: 10px 0; }
+  .wf-logo  { padding: 5px 12px 12px; font-size: 11.5px; font-weight: 800; color: #5eead4; }
+  .wf-nav   { padding: 6px 12px; font-size: 10.5px; color: #475569; display: flex; align-items: center; gap: 6px; }
+  .wf-nav.on { background: rgba(13,148,136,.18); color: #5eead4; }
+  .wf-nav-ic{ width: 11px; height: 11px; border-radius: 2px; background: currentColor; opacity: .5; flex-shrink: 0; }
+  .wf-badge { margin-left: auto; background: #dc2626; color: white; font-size: 8.5px; font-weight: 700; padding: 1px 5px; border-radius: 10px; }
+  .wf-badge-o { background: #f97316; }
+  .wf-main  { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .wf-topbar{ background: white; border-bottom: 1px solid #e2e8f0; padding: 7px 14px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .wf-topbar-title { font-size: 12px; font-weight: 700; color: #0f172a; }
+  .wf-topbar-right { display: flex; align-items: center; gap: 10px; font-size: 10px; color: #94a3b8; }
+  .wf-av { width: 24px; height: 24px; border-radius: 50%; background: #0d9488; color: white; font-size: 8.5px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+
+  /* Situation bar */
+  .wf-situation { background: #0f172a; padding: 8px 14px; display: flex; align-items: center; gap: 0; flex-shrink: 0; }
+  .wf-sit-item { display: flex; align-items: center; gap: 5px; padding: 0 12px; border-right: 1px solid rgba(255,255,255,.1); }
+  .wf-sit-item:first-child { padding-left: 0; }
+  .wf-sit-item:last-child { border-right: none; }
+  .wf-sit-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .wf-sit-val { font-size: 13px; font-weight: 800; }
+  .wf-sit-lbl { font-size: 9.5px; color: #64748b; }
+  .wf-sit-sep { color: rgba(255,255,255,.1); margin: 0; }
+
+  /* Two-column content */
+  .wf-content { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,1fr); flex: 1; overflow: hidden; }
+  .wf-left { border-right: 1px solid #f1f5f9; overflow-y: auto; display: flex; flex-direction: column; }
+  .wf-right{ background: #f8fafc; overflow-y: auto; display: flex; flex-direction: column; }
+  .wf-panel-hd { padding: 9px 12px 6px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; background: white; }
+  .wf-panel-hd-r { background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+  .wf-panel-title { font-size: 11px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 5px; }
+  .wf-panel-badge { font-size: 8.5px; font-weight: 700; padding: 1.5px 5px; border-radius: 10px; }
+  .wf-panel-badge-y { background: #fffbeb; color: #d97706; }
+  .wf-panel-badge-r { background: #fef2f2; color: #dc2626; }
+  .wf-panel-link  { font-size: 9.5px; color: #0d9488; font-weight: 500; }
+
+  /* Reservation rows */
+  .wf-res { padding: 7px 12px; border-bottom: 1px solid #f8fafc; display: flex; align-items: center; gap: 7px; background: white; }
+  .wf-res:hover { background: #f8fafc; }
+  .wf-res-av { width: 22px; height: 22px; border-radius: 50%; background: #e6f4f3; font-size: 7.5px; font-weight: 700; color: #0d9488; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .wf-res-name { font-size: 10.5px; font-weight: 600; color: #0f172a; }
+  .wf-res-meds { font-size: 9px; color: #94a3b8; }
+  .wf-res-ml { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .wf-ordo { font-size: 8px; padding: 1.5px 5px; border-radius: 3px; white-space: nowrap; }
+  .wf-ordo-y { background: #eff6ff; color: #2563eb; }
+  .wf-ordo-n { background: #f1f5f9; color: #94a3b8; }
+  .wf-res-time { font-size: 8.5px; color: #94a3b8; white-space: nowrap; }
+
+  /* Suivi section */
+  .wf-suivi { padding: 10px 12px; background: white; border-top: 1px solid #f1f5f9; flex-shrink: 0; }
+  .wf-suivi-title { font-size: 10.5px; font-weight: 700; color: #0f172a; margin-bottom: 8px; }
+  .wf-suivi-rows { display: flex; flex-direction: column; gap: 5px; }
+  .wf-suivi-row { display: flex; align-items: center; gap: 8px; }
+  .wf-suivi-lbl { font-size: 9.5px; color: #475569; width: 105px; flex-shrink: 0; }
+  .wf-suivi-bar-bg { flex: 1; height: 7px; background: #f1f5f9; border-radius: 3px; overflow: hidden; }
+  .wf-suivi-bar-fill { height: 100%; border-radius: 3px; }
+  .wf-suivi-val { font-size: 9.5px; font-weight: 700; width: 28px; text-align: right; flex-shrink: 0; }
+  .wf-suivi-rate { margin-top: 8px; padding-top: 7px; border-top: 1px solid #f1f5f9; display: flex; align-items: baseline; gap: 6px; }
+  .wf-suivi-rate-val { font-size: 20px; font-weight: 800; color: #059669; line-height: 1; }
+  .wf-suivi-rate-lbl { font-size: 9px; color: #475569; }
+  .wf-suivi-rate-trend { font-size: 9px; color: #059669; margin-left: auto; }
+
+  /* Sparkline (static bars) */
+  .wf-spark { padding: 8px 12px; background: white; border-top: 1px solid #f1f5f9; flex-shrink: 0; }
+  .wf-spark-title { font-size: 9px; color: #94a3b8; margin-bottom: 5px; }
+  .wf-spark-bars  { display: flex; align-items: flex-end; gap: 3px; height: 35px; }
+  .wf-spark-grp   { flex: 1; display: flex; gap: 1px; align-items: flex-end; justify-content: center; }
+  .wf-spark-b     { width: 7px; border-radius: 1px 1px 0 0; }
+  .wf-spark-xlbl  { display: flex; gap: 3px; margin-top: 2px; }
+  .wf-spark-xl    { flex: 1; text-align: center; font-size: 7.5px; color: #94a3b8; }
+
+  /* Right panel sections */
+  .wf-rp-section { border-bottom: 1px solid #e2e8f0; }
+  .wf-stock-cat  { padding: 3px 10px; font-size: 8px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+  .wf-stock-cat-r { background: #fef2f2; color: #dc2626; border-bottom: 1px solid #fca5a5; }
+  .wf-stock-cat-y { background: #fffbeb; color: #d97706; border-bottom: 1px solid #fde68a; border-top: 1px solid #e2e8f0; }
+  .wf-stock-row  { padding: 5px 10px; display: flex; align-items: center; gap: 6px; font-size: 9.5px; border-bottom: 1px solid #f8fafc; }
+  .wf-stock-row:last-child { border-bottom: none; }
+  .wf-stock-name { flex: 1; font-weight: 500; color: #0f172a; }
+  .wf-stock-qty-r{ color: #dc2626; font-weight: 700; font-size: 9.5px; }
+  .wf-stock-qty-y{ color: #d97706; font-weight: 700; font-size: 9.5px; }
+  .wf-stock-badge{ font-size: 8px; padding: 1px 5px; border-radius: 3px; }
+  .wf-stock-br { background: #fef2f2; color: #dc2626; }
+  .wf-stock-by { background: #fffbeb; color: #d97706; }
+
+  /* Reclamations bloc */
+  .wf-reclam { padding: 9px 10px; }
+  .wf-reclam-count { display: flex; align-items: baseline; gap: 5px; }
+  .wf-reclam-val { font-size: 22px; font-weight: 800; color: #dc2626; line-height: 1; }
+  .wf-reclam-lbl { font-size: 9px; color: #475569; }
+  .wf-reclam-sub { font-size: 9px; color: #94a3b8; margin-top: 2px; }
+  .wf-reclam-link{ font-size: 9.5px; color: #0d9488; margin-top: 5px; display: block; }
+
+  /* Equipe bloc */
+  .wf-equipe { padding: 8px 10px; }
+  .wf-equipe-row { display: flex; align-items: center; gap: 6px; padding: 3.5px 0; border-bottom: 1px solid #f8fafc; }
+  .wf-equipe-row:last-child { border-bottom: none; }
+  .wf-equipe-av { width: 20px; height: 20px; border-radius: 50%; background: #e6f4f3; font-size: 7px; font-weight: 700; color: #0d9488; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .wf-equipe-name { font-size: 9.5px; font-weight: 600; color: #0f172a; flex: 1; }
+  .wf-equipe-role { font-size: 8.5px; color: #94a3b8; }
+  .wf-equipe-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .wf-equipe-dot-a { background: #059669; }
+  .wf-equipe-dot-p { background: #f59e0b; }
+  .wf-equipe-dot-i { background: #94a3b8; }
+
+  .role-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 8.5px; font-weight: 600; padding: 2px 7px; border-radius: 10px; margin-left: 6px; vertical-align: middle; }
+  .rp-shared { background: #eff6ff; color: #2563eb; }
+  .rp-pharm  { background: #e6f4f3; color: #0d9488; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="nav__brand">⬡ MedFinder — Accessibility Review</div>
+  <a href="#constats"    class="nav__link">Constats</a>
+  <a href="#visuel"      class="nav__link">Visuel</a>
+  <a href="#cognitif"    class="nav__link">Cognitif</a>
+  <a href="#terminologie" class="nav__link">Terminologie</a>
+  <a href="#structure"   class="nav__link">Structure</a>
+  <a href="#recommandations" class="nav__link">Recommandations</a>
+  <a href="#wireframe"   class="nav__link">Nouveau wireframe</a>
+</nav>
+
+<div class="hero">
+  <div class="hero__inner">
+    <div class="hero__tag">Accessibility Review — Au-delà du WCAG</div>
+    <h1 class="hero__title">Revue complète du dashboard pharmacie MedFinder</h1>
+    <p class="hero__sub">Accessibilité visuelle · Cognitive · Métier · Terminologie · Structure · Proposition V2</p>
+    <div class="hero__stats">
+      <div class="hero__stat hero__stat--red">
+        <div class="hero__stat-val">6</div>
+        <div class="hero__stat-lbl">Critiques</div>
+      </div>
+      <div class="hero__stat hero__stat--amber">
+        <div class="hero__stat-val">9</div>
+        <div class="hero__stat-lbl">Majeurs</div>
+      </div>
+      <div class="hero__stat hero__stat--blue">
+        <div class="hero__stat-val">5</div>
+        <div class="hero__stat-lbl">Terminologie</div>
+      </div>
+      <div class="hero__stat hero__stat--green">
+        <div class="hero__stat-val">1</div>
+        <div class="hero__stat-lbl">Nouveau wireframe</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- 1. CONSTATS -->
+  <section class="section" id="constats">
+    <div class="section-hd"><div class="section-num">1</div><div class="section-title">Constats critiques globaux</div></div>
+    <p class="section-sub">Ce qui ne fonctionne pas dans la proposition actuelle — au-delà du WCAG.</p>
+    <div class="findings">
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">La proposition actuelle repose sur le pattern "4 cards IA" — le plus usé de 2024</div>
+          <div class="finding__text">4 cartes égales en haut de page, avec une valeur numérique en gros et un libellé — c'est le template de dashboard IA le plus généré, le plus copié, et le moins distinctif qui soit. Il nivelle visuellement toutes les informations sur le même plan d'importance, alors que ruptures de stock, réservations en attente et réclamations n'ont pas du tout le même poids d'urgence.</div>
+        </div>
+      </div>
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">Double affichage systématique : les KPI cards dupliquent ce qui est déjà dans les sections</div>
+          <div class="finding__text">La carte "Réservations en attente : 7" apparaît en Zone 1 ET comme compteur dans le header de la liste des réservations en Zone 2. La carte "Ruptures : 3" apparaît en Zone 1 ET dans le tableau des alertes stock en Zone 2. Cette redondance augmente la charge cognitive sans apporter de valeur : l'utilisateur voit deux fois la même information présentée différemment.</div>
+        </div>
+      </div>
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">"Taux de conversion" — terme incompréhensible pour un pharmacien</div>
+          <div class="finding__text">"Taux de conversion" est un terme de marketing digital et d'e-commerce. Dans une pharmacie, personne n'utilise ce terme. Il crée une distance entre l'interface et le métier. Le concept juste est : parmi les réservations qui ont été traitées (confirmées puis soit récupérées, soit non honorées), combien ont abouti à un patient servi ? Le terme correct et institutionnel est "taux d'aboutissement" ou simplement "réservations honorées sur X traitées".</div>
+        </div>
+      </div>
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">"Perdues" — terme péjoratif, non professionnel, incorrect</div>
+          <div class="finding__text">Une réservation "perdue" n'est pas un terme utilisé dans le vocabulaire officiel de la pharmacie. Une réservation expirée est une réservation que le patient n'est pas venu honorer dans le délai prévu. Le terme correct est "non honorée". De plus, regrouper expirées et annulées sous "perdues" amalgame deux situations très différentes : une annulation peut être volontaire (patient a changé d'avis), une expiration est souvent involontaire (patient a oublié, ou n'a pas été prévenu).</div>
+        </div>
+      </div>
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">La zone "Assistants actifs" est orpheline en bas de page</div>
+          <div class="finding__text">Dans la proposition V1, la zone Équipe est la 4e zone, collée en bas après trois sections déjà denses. Sur un écran 1080p standard avec la topbar et la sidebar, cette zone requiert un scroll complet. Elle n'est pas intégrée dans la composition — elle ressemble à un ajout de dernière minute. Pour un pharmacien, l'état de son équipe est une information de contexte qu'il veut voir rapidement, pas chercher en bas de page.</div>
+        </div>
+      </div>
+
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">4 zones verticales = scroll obligatoire, densité non maîtrisée</div>
+          <div class="finding__text">La structure actuelle en 4 zones empilées garantit un scroll de 2 à 3 hauteurs d'écran. Sur un dashboard professionnel, un pharmacien ouvrant l'app à 8h doit voir l'état complet de sa pharmacie EN UN COUP D'ŒIL, sans scroll. La densité ne se gère pas en empilant moins de zones — elle se gère en organisant l'espace sur deux colonnes avec une hiérarchie visuelle maîtrisée.</div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- 2. ACCESSIBILITÉ VISUELLE -->
+  <section class="section" id="visuel">
+    <div class="section-hd"><div class="section-num">2</div><div class="section-title">Accessibilité visuelle</div></div>
+    <p class="section-sub">Contrastes, lisibilité, poids visuel, hiérarchie typographique.</p>
+
+    <table class="contrast-table" style="margin-bottom:1.25rem;">
+      <thead>
+        <tr><th>Élément</th><th>Couleur FG</th><th>Couleur BG</th><th>Ratio estimé</th><th>Requis (WCAG AA)</th><th>Statut</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Textes secondaires (<span class="finding__code">.wf-res-time</span>, labels)</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#94a3b8"></span>#94a3b8</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fff;border:1px solid #e2e8f0"></span>white</span></td>
+          <td>2.4 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="fail">✗ Échec</td>
+        </tr>
+        <tr>
+          <td>Teal primaire texte (<span class="finding__code">.wf-panel-link</span>)</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#0d9488"></span>#0d9488</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fff;border:1px solid #e2e8f0"></span>white</span></td>
+          <td>3.4 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="fail">✗ Échec (texte 10px)</td>
+        </tr>
+        <tr>
+          <td>Teal sur fond foncé topbar</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#5eead4"></span>#5eead4</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#0f172a"></span>#0f172a</span></td>
+          <td>9.2 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="pass">✓ Excellent</td>
+        </tr>
+        <tr>
+          <td>Texte principal noir sur blanc</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#0f172a"></span>#0f172a</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fff;border:1px solid #e2e8f0"></span>white</span></td>
+          <td>19.8 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="pass">✓ Excellent</td>
+        </tr>
+        <tr>
+          <td>Badges danger blanc sur rouge</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fff;border:1px solid #e2e8f0"></span>white</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#dc2626"></span>#dc2626</span></td>
+          <td>5.1 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="pass">✓ OK</td>
+        </tr>
+        <tr>
+          <td>Texte warning <span class="finding__code">#d97706</span> sur fond jaune</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#d97706"></span>#d97706</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fffbeb"></span>#fffbeb</span></td>
+          <td>3.6 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="warn">~ Borderline</td>
+        </tr>
+        <tr>
+          <td>Texte success vert <span class="finding__code">#059669</span> sur fond blanc</td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#059669"></span>#059669</span></td>
+          <td><span class="swatch"><span class="swatch-dot" style="background:#fff;border:1px solid #e2e8f0"></span>white</span></td>
+          <td>4.6 : 1</td>
+          <td>4.5 : 1</td>
+          <td class="pass">✓ Juste OK</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="findings">
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique — WCAG 1.4.3</div>
+        <div class="finding__body">
+          <div class="finding__title"><span class="finding__code">#94a3b8</span> sur blanc : ratio 2.4:1 — utilisé massivement</div>
+          <div class="finding__text">Cette couleur est utilisée pour les heures, les sous-titres, les labels de médicaments, les textes secondaires. Elle échoue à 4.5:1 pour le texte normal. Correction : passer à <span class="finding__code">#64748b</span> (4.6:1) ou <span class="finding__code">#475569</span> (7.2:1) pour tous les textes secondaires visibles. Ne garder <span class="finding__code">#94a3b8</span> que pour les textes vraiment décoratifs (placeholders, hints).</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur — WCAG 1.3.3</div>
+        <div class="finding__body">
+          <div class="finding__title">Badges de statut uniquement en couleur — aucun texte alternatif sémantique</div>
+          <div class="finding__text">Les indicateurs de statut (point rouge = rupture, point orange = faible, point vert = actif) communiquent uniquement par la couleur. Pour les utilisateurs ayant une déficience de vision des couleurs (8% des hommes), ces statuts sont illisibles. Correction : toujours associer couleur + label texte + icône shape différente par type.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur — WCAG 2.4.7</div>
+        <div class="finding__body">
+          <div class="finding__title">Aucun indicateur de focus visible défini dans les composants</div>
+          <div class="finding__text">Les lignes du tableau de réservations ont <span class="finding__code">role="button"</span> et <span class="finding__code">tabindex="0"</span> — elles sont théoriquement navigables au clavier. Mais aucun style <span class="finding__code">:focus-visible</span> n'est défini dans les SCSS. Sur un fond blanc, le focus outline natif du navigateur est souvent invisible. Ajouter <span class="finding__code">outline: 2px solid #0d9488; outline-offset: 2px</span> sur tous les éléments interactifs.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur — WCAG 1.4.11</div>
+        <div class="finding__body">
+          <div class="finding__title">La border-top colorée des KPI cards est le seul indicateur de type</div>
+          <div class="finding__text">Dans la V1 proposée, le type de KPI (danger, warning, orange) est communiqué uniquement par la couleur de la border-top de 3px. C'est insuffisant pour les daltoniens. Chaque section d'alerte doit également avoir un label texte de catégorie et/ou une icône sémantique distincte.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. ACCESSIBILITÉ COGNITIVE -->
+  <section class="section" id="cognitif">
+    <div class="section-hd"><div class="section-num">3</div><div class="section-title">Accessibilité cognitive</div></div>
+    <p class="section-sub">Charge mentale, redondance, scannabilité, effort de compréhension.</p>
+    <div class="findings">
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">4 cartes KPI égales : nivellement cognitif — tout semble aussi urgent</div>
+          <div class="finding__text">Quand 4 éléments ont exactement la même taille, le même poids visuel et la même structure, le cerveau les traite comme équivalents. Or "Réservations en attente : 7" et "Réclamations : 2" n'ont pas le même niveau d'urgence opérationnelle. Le design doit hiérarchiser visuellement : une rupture de stock est plus critique qu'une réclamation. La solution n'est pas 4 cards identiques avec des border-top de couleurs différentes — c'est une hiérarchie typographique et spatiale qui encode la priorité.</div>
+        </div>
+      </div>
+      <div class="finding finding--critical">
+        <div class="finding__sev">Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">Duplication d'information à 3 niveaux : surcharge cognitive garantie</div>
+          <div class="finding__text">Prenons les réservations en attente : elles apparaissent (1) dans la KPI card "Réservations en attente : 7", (2) dans le badge du header de la liste réservations "7", et (3) dans le badge de la sidebar. Trois fois la même donnée sur le même écran. Idem pour les notifications. Cette répétition ne rassure pas l'utilisateur — elle crée un bruit visuel qui augmente le temps de lecture de la page.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur</div>
+        <div class="finding__body">
+          <div class="finding__title">Le dashboard header "Bonjour Dr. X" consomme 10% de la hauteur primaire pour zéro valeur opérationnelle</div>
+          <div class="finding__text">Sur un écran 1080p avec topbar (60px) + sidebar header, la zone de contenu utile fait environ 920px. Le DashboardHeaderComponent prend environ 80-90px. Soit ~10% de l'espace visible pour afficher une salutation que l'utilisateur voit depuis la topbar. Ce header doit être supprimé ou réduit à une ligne contextuelle intégrée au topbar.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur</div>
+        <div class="finding__body">
+          <div class="finding__title">Le panneau de notifications est le 3e badge de notifs sur la même page</div>
+          <div class="finding__text">La topbar affiche le badge notifications. La sidebar affiche le badge notifications. Le dashboard affiche un panneau de notifications. Trois représentations du même contenu. Pour un pharmacien qui veut "scanner" l'état de sa pharmacie, cette redondance crée de la confusion : doit-il regarder les notifs de la topbar ou du panneau ? Sont-elles les mêmes ? Y a-t-il une hiérarchie ? La réponse est non — c'est la même donnée affichée trois fois.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Majeur</div>
+        <div class="finding__body">
+          <div class="finding__title">Absence de frontière visuelle claire entre les sections</div>
+          <div class="finding__text">Dans la structure actuelle, les zones sont séparées par un simple gap CSS. Sans label de section, sans fond différencié, sans séparateur fort, le pharmacien ne sait pas où commence "la zone de performance" et où finit "le monitoring". Les sections doivent être nommées et visuellement délimitées — pas par des bordures lourdes, mais par des traitements typographiques ou de fond différents.</div>
+        </div>
+      </div>
+      <div class="finding finding--minor">
+        <div class="finding__sev">Mineur</div>
+        <div class="finding__body">
+          <div class="finding__title">Le chart Chart.js demande un temps de chargement et de rendu asynchrone</div>
+          <div class="finding__text">Chart.js est chargé depuis CDN au moment du montage du composant. Sur une connexion lente, le canvas reste vide pendant 500-2000ms. Pour un dashboard professionnel, le premier rendu doit être instantané. Les mini visualisations (barres de progression de suivi des réservations) doivent être réalisées en CSS pur, sans dépendance externe.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. TERMINOLOGIE MÉTIER -->
+  <section class="section" id="terminologie">
+    <div class="section-hd"><div class="section-num">4</div><div class="section-title">Problèmes de terminologie métier</div></div>
+    <p class="section-sub">Les termes qui créent une distance avec le vocabulaire pharmacie réel.</p>
+
+    <table class="term-table">
+      <thead>
+        <tr><th>Terme actuel</th><th>Terme recommandé</th><th>Pourquoi</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="term-old">Taux de conversion</span></td>
+          <td><span class="term-new">Taux d'aboutissement</span></td>
+          <td><span class="term-why">Le "taux de conversion" est un KPI e-commerce. Dans une pharmacie, on parle de réservations qui "aboutissent" (patient servi) ou non. "Taux d'aboutissement des réservations" est immédiatement compréhensible par tout professionnel de santé.</span></td>
+        </tr>
+        <tr>
+          <td><span class="term-old">Perdues</span></td>
+          <td><span class="term-new">Non honorées</span></td>
+          <td><span class="term-why">"Perdues" est péjoratif et imprécis. Une réservation "non honorée" décrit exactement ce qui s'est passé : le patient n'est pas venu. C'est le vocabulaire institutionnel utilisé dans les officines et logiciels pharmaceutiques comme Winpharma, Pharma System, etc.</span></td>
+        </tr>
+        <tr>
+          <td><span class="term-old">Récupérées vs Perdues</span></td>
+          <td><span class="term-new">Honorées / Non honorées</span></td>
+          <td><span class="term-why">L'asymétrie "récupérées/perdues" mélange deux registres. "Honorées" et "non honorées" forment une paire sémantique cohérente et professionnelle. Un patient "honore" une réservation quand il vient la chercher — c'est le terme correct.</span></td>
+        </tr>
+        <tr>
+          <td><span class="term-old">Performance opérationnelle</span></td>
+          <td><span class="term-new">Suivi des réservations</span></td>
+          <td><span class="term-why">"Performance opérationnelle" est du vocabulaire de management et de BI. Pour un pharmacien, c'est du jargon abstrait. "Suivi des réservations" dit exactement ce que montre la section : comment évoluent les réservations sur la période.</span></td>
+        </tr>
+        <tr>
+          <td><span class="term-old">Pharmacie opérationnelle (badge)</span></td>
+          <td><span class="term-new">Supprimer</span></td>
+          <td><span class="term-why">Ce badge est toujours vert, jamais dynamique. Il ne dit rien. Il donne une fausse impression de monitoring alors que c'est une valeur statique. Si ce statut n'est pas dynamique et actionnable, il ne doit pas exister sur le dashboard.</span></td>
+        </tr>
+        <tr>
+          <td><span class="term-old">Expirées + Annulées = "Perdues"</span></td>
+          <td><span class="term-new">Distinguer les deux</span></td>
+          <td><span class="term-why">Regrouper expirées et annulées sous un seul terme masque une information utile : une forte proportion d'expirées peut indiquer un problème de délai de confirmation ou de notification patient. Une forte proportion d'annulées peut indiquer un problème de disponibilité ou de prix. Les deux méritent d'être visibles séparément.</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- 5. STRUCTURE -->
+  <section class="section" id="structure">
+    <div class="section-hd"><div class="section-num">5</div><div class="section-title">Ce qui doit changer dans la structure</div></div>
+    <p class="section-sub">Ce qui doit être visible immédiatement vs ce qui peut être secondaire.</p>
+    <div class="findings">
+      <div class="finding finding--critical">
+        <div class="finding__sev">Structure — Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">Passer d'un layout vertical empilé à un layout deux colonnes fixe</div>
+          <div class="finding__text">La colonne gauche (~58%) porte le contenu opérationnel principal : liste des réservations en attente (l'action quotidienne prioritaire) + suivi des réservations (la performance hebdomadaire). La colonne droite (~42%) est le panneau de monitoring secondaire : alertes stock (ruptures + faibles), réclamations en attente, et assistants actifs (pharmacien uniquement). Ce layout remplit l'écran, élimine le scroll, et crée une lecture naturelle gauche-droite : "ce que je dois faire / ce que je dois surveiller".</div>
+        </div>
+      </div>
+      <div class="finding finding--critical">
+        <div class="finding__sev">Structure — Critique</div>
+        <div class="finding__body">
+          <div class="finding__title">La barre de situation remplace les 4 KPI cards — et c'est infiniment plus élégant</div>
+          <div class="finding__text">Au lieu de 4 cartes identiques, une fine barre en haut du contenu affiche les indicateurs d'urgence en ligne : "7 en attente · 3 ruptures · 8 stocks faibles · 2 réclamations". C'est le pattern utilisé par les outils professionnels sérieux (ERPs, logiciels hospitaliers) : une ligne de statut compacte, dense, sans équivoque. Elle différencie les niveaux de priorité par la couleur du chiffre (rouge pour ruptures/réclamations, orange pour stocks faibles, amber pour en attente) sans créer de redondance avec les sections détaillées.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Structure — Majeur</div>
+        <div class="finding__body">
+          <div class="finding__title">Les assistants actifs s'intègrent dans le panneau droit, pas dans une Zone 4</div>
+          <div class="finding__text">Dans le layout deux colonnes, la colonne droite contient déjà les informations de monitoring (stock, réclamations). Les assistants actifs s'intègrent naturellement tout en bas de cette colonne — dans la même logique "état de la pharmacie" que les stocks. C'est visible sans scroll dans le nouveau layout. Et le <span class="finding__code">@if (isPharmacien)</span> le rend transparent pour les assistants.</div>
+        </div>
+      </div>
+      <div class="finding finding--major">
+        <div class="finding__sev">Structure — Majeur</div>
+        <div class="finding__body">
+          <div class="finding__title">Le suivi des réservations doit utiliser des barres CSS, pas un chart Chart.js</div>
+          <div class="finding__text">Pour afficher "41 honorées / 15 non honorées", des barres de progression horizontales en CSS sont plus rapides, plus légères, plus lisibles, et s'intègrent mieux dans un layout dense. Un chart.js dans une colonne de 40% d'écran force une hauteur minimum incompatible avec la densité voulue. Les barres CSS ne dépendent d'aucune bibliothèque externe, s'affichent instantanément, et communiquent la même information plus directement.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. RECOMMANDATIONS -->
+  <section class="section" id="recommandations">
+    <div class="section-hd"><div class="section-num">6</div><div class="section-title">Recommandations concrètes et priorisées</div></div>
+    <p class="section-sub">Dans l'ordre d'impact sur l'expérience perçue.</p>
+    <div class="priority-list">
+      <div class="prio"><div class="prio__num prio__num--1">1</div><div><div class="prio__title">Passer au layout deux colonnes — remplacement direct de la structure actuelle</div><div class="prio__text">Une grille CSS <code>grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr)</code> dans le composant dashboard. La colonne gauche reçoit les réservations + suivi. La colonne droite reçoit stock + réclamations + équipe. Tout rentre en une seule hauteur de viewport. Zéro scroll.</div></div></div>
+      <div class="prio"><div class="prio__num prio__num--2">2</div><div><div class="prio__title">Supprimer les 4 KPI cards — les remplacer par la barre de situation</div><div class="prio__text">Une div pleine largeur <code>background: #0f172a</code> avec les 4 indicateurs en ligne, séparés par des pipe. Les valeurs sont colorées sémantiquement (rouge/orange). La barre fait 36px de haut. Elle libère 80px qui peuvent être utilisés pour plus de lignes dans la liste des réservations.</div></div></div>
+      <div class="prio"><div class="prio__num prio__num--3">3</div><div><div class="prio__title">Corriger tous les termes métier — 5 remplacements</div><div class="prio__text">"Taux de conversion" → "Taux d'aboutissement", "Perdues" → "Non honorées", "Récupérées vs Perdues" → "Honorées / Non honorées", "Performance opérationnelle" → "Suivi des réservations", supprimer "Pharmacie opérationnelle".</div></div></div>
+      <div class="prio"><div class="prio__num prio__num--4">4</div><div><div class="prio__title">Corriger les contrastes — <code>#94a3b8</code> → <code>#64748b</code> partout en texte visible</div><div class="prio__text">Passer tous les textes secondaires visibles (heures, sous-titres, noms de médicaments dans les listes) de <code>#94a3b8</code> à <code>#64748b</code> (4.6:1). Garder <code>#94a3b8</code> uniquement pour les textes vraiment hints/placeholders. Ajouter <code>:focus-visible</code> sur tous les éléments interactifs.</div></div></div>
+      <div class="prio"><div class="prio__num prio__num--5">5</div><div><div class="prio__title">Remplacer Chart.js par des barres CSS dans la section "Suivi des réservations"</div><div class="prio__text">Créer un composant <code>ReservationTrackingComponent</code> avec des divs CSS pour les barres. Calcul dans le composant TS depuis les signaux existants. Affichage instantané, aucune dépendance CDN, compatible avec le layout dense deux colonnes.</div></div></div>
+    </div>
+  </section>
+
+  <!-- 7. NOUVEAU WIREFRAME -->
+  <section class="section" id="wireframe">
+    <div class="section-hd"><div class="section-num">7</div><div class="section-title">Proposition V2 — Dashboard compact, deux colonnes</div></div>
+    <p class="section-sub">Tout tient dans un seul écran. Pas de scroll. Pas de cards IA. Terminologie corrigée. <strong>Bascule Pharmacien/Assistant</strong> en bas à droite.</p>
+
+    <div class="wf" id="wf-main">
+      <div class="wf-shell">
+
+        <!-- Sidebar -->
+        <div class="wf-sidebar">
+          <div class="wf-logo">⬡ MedFinder</div>
+          <div class="wf-nav on"><div class="wf-nav-ic" style="border-radius:3px"></div>Tableau de bord</div>
+          <div class="wf-nav"><div class="wf-nav-ic"></div>Réservations <span class="wf-badge">7</span></div>
+          <div class="wf-nav"><div class="wf-nav-ic"></div>Stock</div>
+          <div class="wf-nav"><div class="wf-nav-ic"></div>Notifications <span class="wf-badge">3</span></div>
+          <div class="wf-nav"><div class="wf-nav-ic"></div>Réclamations <span class="wf-badge wf-badge-o">2</span></div>
+          <div class="wf-nav"><div class="wf-nav-ic"></div>Ma pharmacie</div>
+          <div class="wf-nav" id="sb-asst"><div class="wf-nav-ic"></div>Assistants</div>
+        </div>
+
+        <div class="wf-main">
+          <!-- Topbar -->
+          <div class="wf-topbar">
+            <div class="wf-topbar-title">Tableau de bord</div>
+            <div class="wf-topbar-right">
+              <span>Mer 29 avr. 2026</span>
+              <div style="position:relative;width:16px;height:16px">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position:absolute;top:1px;left:1px"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.5 21a1.5 1.5 0 0 0 3 0"/></svg>
+                <span style="position:absolute;top:-2px;right:-2px;width:7px;height:7px;background:#dc2626;border-radius:50%;border:1.5px solid #0f172a"></span>
+              </div>
+              <div class="wf-av" id="wf-avatar">DR</div>
+              <span id="wf-role-lbl" style="color:#5eead4;font-weight:700;font-size:10px">Pharmacien</span>
+            </div>
+          </div>
+
+          <!-- Situation bar -->
+          <div class="wf-situation">
+            <div class="wf-sit-item">
+              <span class="wf-sit-dot" style="background:#f59e0b"></span>
+              <span class="wf-sit-val" style="color:#fbbf24">7</span>
+              <span class="wf-sit-lbl">en attente</span>
+            </div>
+            <div class="wf-sit-item">
+              <span class="wf-sit-dot" style="background:#dc2626"></span>
+              <span class="wf-sit-val" style="color:#f87171">3</span>
+              <span class="wf-sit-lbl">ruptures</span>
+            </div>
+            <div class="wf-sit-item">
+              <span class="wf-sit-dot" style="background:#f97316"></span>
+              <span class="wf-sit-val" style="color:#fb923c">8</span>
+              <span class="wf-sit-lbl">stocks faibles</span>
+            </div>
+            <div class="wf-sit-item">
+              <span class="wf-sit-dot" style="background:#dc2626"></span>
+              <span class="wf-sit-val" style="color:#f87171">2</span>
+              <span class="wf-sit-lbl">réclamations</span>
+            </div>
+          </div>
+
+          <!-- 2-col content -->
+          <div class="wf-content">
+
+            <!-- LEFT -->
+            <div class="wf-left">
+              <div class="wf-panel-hd">
+                <div class="wf-panel-title">Réservations en attente <span class="wf-panel-badge wf-panel-badge-y">7</span> <span class="role-pill rp-shared">Partagé</span></div>
+                <div class="wf-panel-link">Voir toutes →</div>
+              </div>
+              <div class="wf-res"><div class="wf-res-av">AB</div><div style="flex:1;min-width:0"><div class="wf-res-name">Ahmed Ben Salem</div><div class="wf-res-meds">Doliprane 1000mg · Amoxicilline 500mg</div></div><div class="wf-res-ml"><span class="wf-ordo wf-ordo-y">Avec ordo</span><span class="wf-res-time">15 min</span></div></div>
+              <div class="wf-res"><div class="wf-res-av">FT</div><div style="flex:1;min-width:0"><div class="wf-res-name">Fatma Trabelsi</div><div class="wf-res-meds">Metformine 850mg</div></div><div class="wf-res-ml"><span class="wf-ordo wf-ordo-n">Sans ordo</span><span class="wf-res-time">45 min</span></div></div>
+              <div class="wf-res"><div class="wf-res-av">MC</div><div style="flex:1;min-width:0"><div class="wf-res-name">Mohamed Chaabane</div><div class="wf-res-meds">Ventoline 100mcg · Flixotide 125mcg</div></div><div class="wf-res-ml"><span class="wf-ordo wf-ordo-y">Avec ordo</span><span class="wf-res-time">2h</span></div></div>
+              <div class="wf-res"><div class="wf-res-av">SG</div><div style="flex:1;min-width:0"><div class="wf-res-name">Sonia Gharbi</div><div class="wf-res-meds">Levothyrox 100mcg</div></div><div class="wf-res-ml"><span class="wf-ordo wf-ordo-n">Sans ordo</span><span class="wf-res-time">3h</span></div></div>
+              <div class="wf-res" style="opacity:.6"><div class="wf-res-av">KM</div><div style="flex:1;min-width:0"><div class="wf-res-name">Karim Mansouri</div><div class="wf-res-meds">Ibuprofène 400mg · Spasfon</div></div><div class="wf-res-ml"><span class="wf-ordo wf-ordo-y">Avec ordo</span><span class="wf-res-time">5h</span></div></div>
+
+              <!-- Suivi des réservations -->
+              <div class="wf-suivi" style="flex:1">
+                <div class="wf-panel-title" style="margin-bottom:6px">Suivi des réservations <span class="role-pill rp-shared">Partagé</span></div>
+                <div class="wf-suivi-rows">
+                  <div class="wf-suivi-row">
+                    <div class="wf-suivi-lbl">Honorées</div>
+                    <div class="wf-suivi-bar-bg"><div class="wf-suivi-bar-fill" style="width:73%;background:#059669"></div></div>
+                    <div class="wf-suivi-val" style="color:#059669">41</div>
+                  </div>
+                  <div class="wf-suivi-row">
+                    <div class="wf-suivi-lbl">Non honorées</div>
+                    <div class="wf-suivi-bar-bg"><div class="wf-suivi-bar-fill" style="width:27%;background:#e2e8f0"></div></div>
+                    <div class="wf-suivi-val" style="color:#64748b">15</div>
+                  </div>
+                  <div class="wf-suivi-row" style="padding-left:12px">
+                    <div class="wf-suivi-lbl" style="font-size:9px;color:#94a3b8">dont expirées</div>
+                    <div class="wf-suivi-bar-bg"><div class="wf-suivi-bar-fill" style="width:20%;background:#fca5a5"></div></div>
+                    <div class="wf-suivi-val" style="color:#dc2626;font-size:9px">11</div>
+                  </div>
+                  <div class="wf-suivi-row" style="padding-left:12px">
+                    <div class="wf-suivi-lbl" style="font-size:9px;color:#94a3b8">dont annulées</div>
+                    <div class="wf-suivi-bar-bg"><div class="wf-suivi-bar-fill" style="width:7%;background:#e2e8f0"></div></div>
+                    <div class="wf-suivi-val" style="color:#94a3b8;font-size:9px">4</div>
+                  </div>
+                </div>
+                <div class="wf-suivi-rate">
+                  <div class="wf-suivi-rate-val">73%</div>
+                  <div class="wf-suivi-rate-lbl">de taux d'aboutissement<br><span style="font-size:8px;color:#94a3b8">41 honorées / 56 traitées · 7 jours</span></div>
+                  <div class="wf-suivi-rate-trend">↑ +4% vs S. précédente</div>
+                </div>
+              </div>
+
+              <!-- Sparkline -->
+              <div class="wf-spark">
+                <div class="wf-spark-title">Honorées / Non honorées — 7 derniers jours</div>
+                <div class="wf-spark-bars">
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:28px;background:#059669"></div><div class="wf-spark-b" style="height:8px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:34px;background:#059669"></div><div class="wf-spark-b" style="height:10px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:20px;background:#059669"></div><div class="wf-spark-b" style="height:12px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:35px;background:#059669"></div><div class="wf-spark-b" style="height:11px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:28px;background:#059669"></div><div class="wf-spark-b" style="height:6px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:17px;background:#059669"></div><div class="wf-spark-b" style="height:4px;background:#fca5a5;opacity:.7"></div></div>
+                  <div class="wf-spark-grp"><div class="wf-spark-b" style="height:11px;background:#059669"></div><div class="wf-spark-b" style="height:3px;background:#fca5a5;opacity:.7"></div></div>
+                </div>
+                <div class="wf-spark-xlbl"><div class="wf-spark-xl">L</div><div class="wf-spark-xl">M</div><div class="wf-spark-xl">M</div><div class="wf-spark-xl">J</div><div class="wf-spark-xl">V</div><div class="wf-spark-xl">S</div><div class="wf-spark-xl">D</div></div>
+              </div>
+            </div>
+
+            <!-- RIGHT -->
+            <div class="wf-right">
+
+              <!-- Stock -->
+              <div class="wf-rp-section">
+                <div class="wf-panel-hd wf-panel-hd-r">
+                  <div class="wf-panel-title">Alertes stock <span class="wf-panel-badge wf-panel-badge-r">11</span> <span class="role-pill rp-shared">Partagé</span></div>
+                  <div class="wf-panel-link">Gérer →</div>
+                </div>
+                <div class="wf-stock-cat wf-stock-cat-r">Ruptures · 3</div>
+                <div class="wf-stock-row"><span class="wf-stock-name">Ventoline 100mcg</span><span class="wf-stock-qty-r">0 u.</span><span class="wf-stock-badge wf-stock-br">Rupture</span></div>
+                <div class="wf-stock-row"><span class="wf-stock-name">Augmentin 1g</span><span class="wf-stock-qty-r">0 u.</span><span class="wf-stock-badge wf-stock-br">Rupture</span></div>
+                <div class="wf-stock-row"><span class="wf-stock-name">Efferalgan 500mg</span><span class="wf-stock-qty-r">0 u.</span><span class="wf-stock-badge wf-stock-br">Rupture</span></div>
+                <div class="wf-stock-cat wf-stock-cat-y">Stocks faibles · 8</div>
+                <div class="wf-stock-row"><span class="wf-stock-name">Doliprane 1000mg</span><span class="wf-stock-qty-y">4 u.</span><span class="wf-stock-badge wf-stock-by">Faible</span></div>
+                <div class="wf-stock-row"><span class="wf-stock-name">Metformine 850mg</span><span class="wf-stock-qty-y">6 u.</span><span class="wf-stock-badge wf-stock-by">Faible</span></div>
+                <div class="wf-stock-row" style="justify-content:center;color:#94a3b8;font-size:9px;padding:5px">+ 6 autres → Voir tout le stock</div>
+              </div>
+
+              <!-- Reclamations -->
+              <div class="wf-rp-section">
+                <div class="wf-panel-hd wf-panel-hd-r">
+                  <div class="wf-panel-title">Réclamations <span class="wf-panel-badge wf-panel-badge-r">2</span> <span class="role-pill rp-shared">Partagé</span></div>
+                  <div class="wf-panel-link">Traiter →</div>
+                </div>
+                <div class="wf-reclam">
+                  <div class="wf-reclam-count">
+                    <div class="wf-reclam-val">2</div>
+                    <div class="wf-reclam-lbl">en attente<br>de traitement</div>
+                  </div>
+                  <div class="wf-reclam-sub">Reçues depuis plus de 48h</div>
+                  <a class="wf-reclam-link">→ Voir les réclamations</a>
+                </div>
+              </div>
+
+              <!-- Equipe (pharmacien only) -->
+              <div class="wf-rp-section" id="wf-equipe-section">
+                <div class="wf-panel-hd wf-panel-hd-r">
+                  <div class="wf-panel-title">Équipe <span class="role-pill rp-pharm">🔒 Pharmacien</span></div>
+                  <div class="wf-panel-link">Gérer →</div>
+                </div>
+                <div class="wf-equipe">
+                  <div class="wf-equipe-row">
+                    <div class="wf-equipe-av">SM</div>
+                    <div style="flex:1"><div class="wf-equipe-name">Sara Mansouri</div><div class="wf-equipe-role">Réservations</div></div>
+                    <div class="wf-equipe-dot wf-equipe-dot-a" title="Actif"></div>
+                    <span style="font-size:8.5px;color:#059669;margin-left:3px">Actif</span>
+                  </div>
+                  <div class="wf-equipe-row">
+                    <div class="wf-equipe-av">KA</div>
+                    <div style="flex:1"><div class="wf-equipe-name">Karim Ayari</div><div class="wf-equipe-role">Stock</div></div>
+                    <div class="wf-equipe-dot wf-equipe-dot-a" title="Actif"></div>
+                    <span style="font-size:8.5px;color:#059669;margin-left:3px">Actif</span>
+                  </div>
+                  <div class="wf-equipe-row">
+                    <div class="wf-equipe-av" style="background:#fffbeb;color:#d97706">NB</div>
+                    <div style="flex:1"><div class="wf-equipe-name">Nour Ben Ali</div><div class="wf-equipe-role">En attente d'activation</div></div>
+                    <div class="wf-equipe-dot wf-equipe-dot-p" title="En attente"></div>
+                    <span style="font-size:8.5px;color:#d97706;margin-left:3px">En attente</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Role toggle (below wireframe, not fixed) -->
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px;">
+      <button id="btn-ph" onclick="setRole('ph')" style="font-size:11px;font-weight:600;padding:5px 12px;border-radius:6px;border:1.5px solid #0f172a;background:#0f172a;color:white;cursor:pointer">Vue Pharmacien</button>
+      <button id="btn-as" onclick="setRole('as')" style="font-size:11px;font-weight:600;padding:5px 12px;border-radius:6px;border:1.5px solid #e2e8f0;background:white;color:#475569;cursor:pointer">Vue Assistant</button>
+    </div>
+  </section>
+
+</div>
+
+<div style="background:var(--slate-900);color:var(--slate-500);text-align:center;padding:1.25rem;font-size:0.78rem;margin-top:1rem;">
+  MedFinder — Accessibility Review V2 · Dashboard Pharmacie · Angular Frontend
+</div>
+
+<script>
+function setRole(r) {
+  const eq = document.getElementById('wf-equipe-section');
+  const sbAsst = document.getElementById('sb-asst');
+  const av = document.getElementById('wf-avatar');
+  const lbl = document.getElementById('wf-role-lbl');
+  const bph = document.getElementById('btn-ph');
+  const bas = document.getElementById('btn-as');
+  if (r === 'ph') {
+    eq.style.display = '';
+    sbAsst.style.display = '';
+    av.textContent = 'DR'; av.style.background = '#0d9488';
+    lbl.textContent = 'Pharmacien'; lbl.style.color = '#5eead4';
+    bph.style.background = '#0f172a'; bph.style.color = 'white'; bph.style.borderColor = '#0f172a';
+    bas.style.background = 'white'; bas.style.color = '#475569'; bas.style.borderColor = '#e2e8f0';
+  } else {
+    eq.style.display = 'none';
+    sbAsst.style.display = 'none';
+    av.textContent = 'AS'; av.style.background = '#2563eb';
+    lbl.textContent = 'Assistant'; lbl.style.color = '#93c5fd';
+    bas.style.background = '#0f172a'; bas.style.color = 'white'; bas.style.borderColor = '#0f172a';
+    bph.style.background = 'white'; bph.style.color = '#475569'; bph.style.borderColor = '#e2e8f0';
+  }
+}
+</script>
+</body>
+</html>

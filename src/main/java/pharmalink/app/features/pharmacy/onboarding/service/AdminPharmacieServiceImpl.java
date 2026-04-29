@@ -108,10 +108,13 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
             throw new RuntimeException("Seules les demandes en attente peuvent etre approuvees");
         }
 
-        if (utilisateurRepository.existsByEmail(pharmacie.getOwnerEmail())) {
+        String normalizedOwnerEmail = normalizeEmail(pharmacie.getOwnerEmail());
+
+        if (utilisateurRepository.existsByEmailIgnoreCase(normalizedOwnerEmail)) {
             throw new BadRequestException("Un utilisateur existe deja avec cet email proprietaire");
         }
 
+        pharmacie.setOwnerEmail(normalizedOwnerEmail);
         pharmacie.setStatut(StatutPharmacie.APPROUVEE);
         pharmacie.setDateEnvoiLienActivation(LocalDateTime.now());
         pharmacie.setMotifRefus(null);
@@ -301,5 +304,9 @@ public class AdminPharmacieServiceImpl implements AdminPharmacieService {
                     "Le statut cible doit etre ACTIVE ou SUSPENDUE"
             );
         }
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase();
     }
 }

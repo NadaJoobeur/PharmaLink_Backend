@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard MedFinder — Audit & Proposition de Redesign</title>
+<style>
+  :root {
+    --teal: #0d9488;
+    --teal-light: #e6f4f3;
+    --danger: #dc2626;
+    --danger-light: #fef2f2;
+    --warning: #d97706;
+    --warning-light: #fffbeb;
+    --success: #059669;
+    --success-light: #ecfdf5;
+    --blue: #2563eb;
+    --blue-light: #eff6ff;
+    --gray-50: #f8fafc;
+    --gray-100: #f1f5f9;
+    --gray-200: #e2e8f0;
+    --gray-400: #94a3b8;
+    --gray-600: #475569;
+    --gray-700: #334155;
+    --gray-900: #0f172a;
+    --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--gray-50); color: var(--gray-900); line-height: 1.6; }
+
+  /* ── NAV ── */
+  .nav { background: white; border-bottom: 1px solid var(--gray-200); padding: 0 2rem; display: flex; align-items: center; gap: 2rem; position: sticky; top: 0; z-index: 100; }
+  .nav__brand { font-weight: 700; font-size: 1rem; color: var(--teal); padding: 1rem 0; white-space: nowrap; }
+  .nav__links { display: flex; gap: 0; }
+  .nav__link { padding: 1rem 1.1rem; font-size: 0.82rem; font-weight: 500; color: var(--gray-600); text-decoration: none; border-bottom: 2px solid transparent; transition: all .15s; white-space: nowrap; }
+  .nav__link:hover, .nav__link.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  /* ── LAYOUT ── */
+  .container { max-width: 1200px; margin: 0 auto; padding: 2.5rem 2rem; }
+  .section { margin-bottom: 3.5rem; }
+  .section-title { font-size: 1.35rem; font-weight: 700; color: var(--gray-900); margin-bottom: 0.35rem; display: flex; align-items: center; gap: 0.6rem; }
+  .section-title::before { content: attr(data-num); background: var(--teal); color: white; width: 1.8rem; height: 1.8rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; flex-shrink: 0; }
+  .section-sub { color: var(--gray-600); font-size: 0.92rem; margin-bottom: 1.5rem; }
+
+  /* ── HERO ── */
+  .hero { background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%); color: white; padding: 3rem 2rem; }
+  .hero__inner { max-width: 1200px; margin: 0 auto; }
+  .hero__tag { display: inline-block; background: rgba(13,148,136,0.25); color: #5eead4; font-size: 0.75rem; font-weight: 600; padding: 0.25rem 0.75rem; border-radius: 100px; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 0.08em; }
+  .hero__title { font-size: 2rem; font-weight: 800; margin-bottom: 0.5rem; line-height: 1.2; }
+  .hero__subtitle { color: #94a3b8; font-size: 1rem; margin-bottom: 1.5rem; }
+  .hero__meta { display: flex; gap: 2rem; flex-wrap: wrap; }
+  .hero__meta-item { font-size: 0.82rem; color: #94a3b8; }
+  .hero__meta-item strong { color: white; }
+
+  /* ── VERDICT BANNER ── */
+  .verdict { background: var(--danger-light); border: 1.5px solid #fca5a5; border-radius: 12px; padding: 1.5rem 1.75rem; margin-bottom: 2rem; }
+  .verdict__title { font-size: 1rem; font-weight: 700; color: var(--danger); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+  .verdict__text { color: #991b1b; font-size: 0.9rem; line-height: 1.7; }
+
+  /* ── ISSUE CARDS ── */
+  .issues-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; }
+  .issue-card { background: white; border: 1px solid var(--gray-200); border-radius: 10px; padding: 1.25rem 1.5rem; border-left: 4px solid transparent; }
+  .issue-card--critical { border-left-color: var(--danger); }
+  .issue-card--major    { border-left-color: var(--warning); }
+  .issue-card--minor    { border-left-color: var(--blue); }
+  .issue-card__tag { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.5rem; }
+  .issue-card--critical .issue-card__tag { color: var(--danger); }
+  .issue-card--major    .issue-card__tag { color: var(--warning); }
+  .issue-card--minor    .issue-card__tag { color: var(--blue); }
+  .issue-card__title { font-size: 0.95rem; font-weight: 600; color: var(--gray-900); margin-bottom: 0.4rem; }
+  .issue-card__text { font-size: 0.85rem; color: var(--gray-600); line-height: 1.6; }
+  .issue-card__code { font-family: monospace; font-size: 0.78rem; background: var(--gray-100); padding: 0.2rem 0.5rem; border-radius: 4px; color: var(--gray-700); margin-top: 0.5rem; display: inline-block; }
+
+  /* ── COMPARE BLOCK ── */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 700px) { .compare { grid-template-columns: 1fr; } }
+  .compare__col { background: white; border: 1px solid var(--gray-200); border-radius: 10px; padding: 1.25rem; }
+  .compare__col--bad  { border-top: 3px solid var(--danger); }
+  .compare__col--good { border-top: 3px solid var(--success); }
+  .compare__label { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; }
+  .compare__col--bad  .compare__label { color: var(--danger); }
+  .compare__col--good .compare__label { color: var(--success); }
+  .compare__item { font-size: 0.88rem; color: var(--gray-700); padding: 0.35rem 0; border-bottom: 1px solid var(--gray-100); display: flex; align-items: flex-start; gap: 0.5rem; line-height: 1.5; }
+  .compare__item:last-child { border-bottom: none; }
+  .compare__item::before { flex-shrink: 0; margin-top: 0.1rem; }
+  .compare__col--bad  .compare__item::before { content: '✗'; color: var(--danger); font-weight: 700; }
+  .compare__col--good .compare__item::before { content: '✓'; color: var(--success); font-weight: 700; }
+
+  /* ── WIREFRAME ── */
+  .wireframe-container { background: white; border: 1px solid var(--gray-200); border-radius: 12px; overflow: hidden; }
+  .wireframe-topbar { background: white; border-bottom: 1px solid var(--gray-200); padding: 0.7rem 1.5rem; display: flex; align-items: center; justify-content: space-between; }
+  .wf-logo { font-size: 0.85rem; font-weight: 800; color: var(--teal); }
+  .wf-topbar-right { display: flex; align-items: center; gap: 1rem; font-size: 0.78rem; color: var(--gray-400); }
+  .wireframe-shell { display: flex; min-height: 600px; }
+  .wireframe-sidebar { width: 200px; background: #0f172a; flex-shrink: 0; padding: 1.25rem 0; }
+  .wf-nav-item { padding: 0.55rem 1.25rem; font-size: 0.8rem; color: #64748b; display: flex; align-items: center; gap: 0.6rem; border-radius: 0; cursor: default; }
+  .wf-nav-item.active { background: rgba(13,148,136,0.15); color: #5eead4; }
+  .wf-nav-item .badge { background: var(--danger); color: white; font-size: 0.65rem; font-weight: 700; padding: 0.1rem 0.4rem; border-radius: 100px; margin-left: auto; }
+  .wf-nav-icon { width: 14px; height: 14px; background: currentColor; opacity: 0.6; border-radius: 2px; flex-shrink: 0; }
+  .wireframe-main { flex: 1; background: var(--gray-50); padding: 1.5rem; overflow-x: auto; }
+
+  /* Zones du wireframe */
+  .wf-zone { margin-bottom: 1rem; }
+  .wf-zone-label { font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--gray-400); margin-bottom: 0.5rem; display: flex; align-items: center; gap: 0.5rem; }
+  .wf-zone-label::after { content: ''; flex: 1; height: 1px; background: var(--gray-200); }
+
+  /* KPI Row */
+  .wf-kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.6rem; }
+  .wf-kpi { background: white; border: 1px solid var(--gray-200); border-radius: 8px; padding: 1rem 1.1rem; border-top: 3px solid transparent; cursor: pointer; transition: transform .1s; }
+  .wf-kpi:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+  .wf-kpi--danger  { border-top-color: var(--danger); }
+  .wf-kpi--warning { border-top-color: var(--warning); }
+  .wf-kpi--orange  { border-top-color: #f97316; }
+  .wf-kpi--amber   { border-top-color: #f59e0b; }
+  .wf-kpi__label { font-size: 0.72rem; color: var(--gray-600); margin-bottom: 0.35rem; font-weight: 500; }
+  .wf-kpi__value { font-size: 1.8rem; font-weight: 800; line-height: 1; margin-bottom: 0.2rem; }
+  .wf-kpi--danger  .wf-kpi__value { color: var(--danger); }
+  .wf-kpi--warning .wf-kpi__value { color: var(--warning); }
+  .wf-kpi--orange  .wf-kpi__value { color: #f97316; }
+  .wf-kpi--amber   .wf-kpi__value { color: #f59e0b; }
+  .wf-kpi__sub { font-size: 0.7rem; color: var(--gray-400); }
+  .wf-kpi__arrow { font-size: 0.7rem; color: var(--teal); margin-top: 0.4rem; }
+
+  /* Monitoring row */
+  .wf-monitor-row { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 0.6rem; }
+  .wf-card { background: white; border: 1px solid var(--gray-200); border-radius: 8px; overflow: hidden; }
+  .wf-card__header { padding: 0.85rem 1.1rem; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between; }
+  .wf-card__title { font-size: 0.85rem; font-weight: 600; color: var(--gray-900); display: flex; align-items: center; gap: 0.5rem; }
+  .wf-card__badge { background: var(--warning-light); color: var(--warning); font-size: 0.68rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 100px; }
+  .wf-card__badge--danger { background: var(--danger-light); color: var(--danger); }
+  .wf-card__link { font-size: 0.75rem; color: var(--teal); font-weight: 500; }
+  .wf-card__body { padding: 0; }
+
+  /* Reservation rows */
+  .wf-res-row { padding: 0.7rem 1.1rem; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; gap: 0.75rem; font-size: 0.8rem; }
+  .wf-res-row:last-child { border-bottom: none; }
+  .wf-res-avatar { width: 28px; height: 28px; border-radius: 50%; background: var(--teal-light); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.65rem; font-weight: 700; color: var(--teal); }
+  .wf-res-name { font-weight: 600; color: var(--gray-900); font-size: 0.82rem; }
+  .wf-res-meds { font-size: 0.75rem; color: var(--gray-400); }
+  .wf-res-time { margin-left: auto; font-size: 0.72rem; color: var(--gray-400); white-space: nowrap; }
+  .wf-res-ordo { font-size: 0.68rem; padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--blue-light); color: var(--blue); font-weight: 500; white-space: nowrap; }
+  .wf-res-ordo--no { background: var(--gray-100); color: var(--gray-400); }
+
+  /* Stock alerts */
+  .wf-alert-row { padding: 0.65rem 1.1rem; border-bottom: 1px solid var(--gray-100); display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; }
+  .wf-alert-row:last-child { border-bottom: none; }
+  .wf-alert-name { font-weight: 500; color: var(--gray-900); }
+  .wf-alert-qty { font-weight: 700; }
+  .wf-alert-qty--rupture { color: var(--danger); }
+  .wf-alert-qty--faible  { color: var(--warning); }
+  .wf-alert-badge { font-size: 0.68rem; padding: 0.15rem 0.55rem; border-radius: 4px; font-weight: 600; }
+  .wf-alert-badge--rupture { background: var(--danger-light); color: var(--danger); }
+  .wf-alert-badge--faible  { background: var(--warning-light); color: var(--warning); }
+
+  /* Performance row */
+  .wf-perf-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 0.6rem; }
+  .wf-scorecard { padding: 1.1rem; }
+  .wf-score-main { display: flex; align-items: flex-end; gap: 0.5rem; margin: 0.75rem 0; }
+  .wf-score-value { font-size: 3rem; font-weight: 800; color: var(--success); line-height: 1; }
+  .wf-score-label { font-size: 0.82rem; color: var(--gray-600); padding-bottom: 0.4rem; }
+  .wf-score-rows { display: flex; flex-direction: column; gap: 0.5rem; }
+  .wf-score-row { display: flex; align-items: center; justify-content: space-between; font-size: 0.8rem; padding: 0.35rem 0; border-bottom: 1px solid var(--gray-100); }
+  .wf-score-row:last-child { border-bottom: none; }
+  .wf-score-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 0.4rem; flex-shrink: 0; }
+  .wf-score-row-label { display: flex; align-items: center; color: var(--gray-600); }
+  .wf-score-row-value { font-weight: 600; }
+
+  /* Chart mockup */
+  .wf-chart-body { padding: 1rem 1.1rem; }
+  .wf-chart-sub { font-size: 0.75rem; color: var(--gray-400); margin-bottom: 0.75rem; }
+  .wf-chart-bars { display: flex; align-items: flex-end; gap: 0.4rem; height: 90px; border-bottom: 1px solid var(--gray-200); padding-bottom: 2px; }
+  .wf-bar-group { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0; }
+  .wf-bar-wrap { display: flex; gap: 2px; align-items: flex-end; width: 100%; justify-content: center; }
+  .wf-bar { width: 10px; border-radius: 2px 2px 0 0; transition: height .3s; }
+  .wf-bar--rec { background: var(--success); }
+  .wf-bar--perdu { background: var(--danger); opacity: 0.7; }
+  .wf-chart-labels { display: flex; gap: 0.4rem; margin-top: 0.3rem; }
+  .wf-chart-label { flex: 1; text-align: center; font-size: 0.65rem; color: var(--gray-400); }
+  .wf-chart-legend { display: flex; gap: 1rem; margin-top: 0.75rem; }
+  .wf-legend-item { display: flex; align-items: center; gap: 0.4rem; font-size: 0.72rem; color: var(--gray-600); }
+  .wf-legend-dot { width: 8px; height: 8px; border-radius: 2px; }
+
+  /* Team zone */
+  .wf-team-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; }
+  .wf-team-card { background: white; border: 1px solid var(--gray-200); border-radius: 8px; padding: 0.85rem 1rem; display: flex; align-items: center; gap: 0.75rem; }
+  .wf-team-avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--teal-light); flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; font-weight: 700; color: var(--teal); }
+  .wf-team-name { font-size: 0.83rem; font-weight: 600; color: var(--gray-900); }
+  .wf-team-role { font-size: 0.72rem; color: var(--gray-400); }
+  .wf-team-status { margin-left: auto; }
+  .wf-status-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .wf-status-dot--active  { background: var(--success); }
+  .wf-status-dot--pending { background: var(--warning); }
+  .wf-status-dot--inactive{ background: var(--gray-400); }
+
+  .role-badge { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; font-weight: 600; padding: 0.2rem 0.6rem; border-radius: 100px; margin-left: 0.5rem; vertical-align: middle; }
+  .role-badge--pharmacien { background: var(--teal-light); color: var(--teal); }
+  .role-badge--shared      { background: var(--blue-light); color: var(--blue); }
+  .role-badge--assistant   { background: var(--warning-light); color: var(--warning); }
+
+  /* ── RECOMMENDATIONS ── */
+  .rec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+  .rec-card { background: white; border: 1px solid var(--gray-200); border-radius: 10px; padding: 1.25rem; }
+  .rec-card__icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; margin-bottom: 0.75rem; }
+  .rec-card__title { font-size: 0.9rem; font-weight: 700; color: var(--gray-900); margin-bottom: 0.5rem; }
+  .rec-card__text { font-size: 0.84rem; color: var(--gray-600); line-height: 1.6; }
+  .rec-card--teal  .rec-card__icon { background: var(--teal-light); }
+  .rec-card--red   .rec-card__icon { background: var(--danger-light); }
+  .rec-card--amber .rec-card__icon { background: var(--warning-light); }
+  .rec-card--blue  .rec-card__icon { background: var(--blue-light); }
+
+  /* ── ARCH TABLE ── */
+  .arch-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; background: white; border: 1px solid var(--gray-200); border-radius: 10px; overflow: hidden; }
+  .arch-table th { background: var(--gray-50); padding: 0.75rem 1rem; text-align: left; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--gray-600); border-bottom: 1px solid var(--gray-200); }
+  .arch-table td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--gray-100); vertical-align: top; }
+  .arch-table tr:last-child td { border-bottom: none; }
+  .arch-table .zone-num { font-weight: 800; color: var(--teal); }
+
+  /* ── AVOIDANCE LIST ── */
+  .avoid-list { background: white; border: 1px solid var(--gray-200); border-radius: 10px; padding: 1.25rem 1.5rem; }
+  .avoid-item { display: flex; align-items: flex-start; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--gray-100); font-size: 0.88rem; }
+  .avoid-item:last-child { border-bottom: none; }
+  .avoid-item__icon { color: var(--danger); font-weight: 700; flex-shrink: 0; margin-top: 0.1rem; }
+  .avoid-item__text { color: var(--gray-700); line-height: 1.5; }
+  .avoid-item__code { font-family: monospace; font-size: 0.78rem; background: var(--gray-100); padding: 0.15rem 0.4rem; border-radius: 3px; }
+
+  /* ── PRIORITY ── */
+  .priority-list { display: flex; flex-direction: column; gap: 0.75rem; }
+  .priority-item { background: white; border: 1px solid var(--gray-200); border-radius: 8px; padding: 1rem 1.25rem; display: flex; align-items: flex-start; gap: 1rem; }
+  .priority-num { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800; flex-shrink: 0; }
+  .priority-num--1 { background: var(--danger); color: white; }
+  .priority-num--2 { background: var(--warning); color: white; }
+  .priority-num--3 { background: var(--blue); color: white; }
+  .priority-num--4 { background: var(--teal); color: white; }
+  .priority-num--5 { background: var(--gray-600); color: white; }
+  .priority-title { font-size: 0.92rem; font-weight: 600; color: var(--gray-900); margin-bottom: 0.3rem; }
+  .priority-text  { font-size: 0.84rem; color: var(--gray-600); line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav__brand">⬡ MedFinder — Dashboard Audit</div>
+  <div class="nav__links">
+    <a href="#audit" class="nav__link active">Audit critique</a>
+    <a href="#architecture" class="nav__link">Nouvelle architecture</a>
+    <a href="#wireframe" class="nav__link">Wireframe</a>
+    <a href="#charts" class="nav__link">Visualisations</a>
+    <a href="#recommendations" class="nav__link">Recommandations</a>
+    <a href="#priorities" class="nav__link">Priorités d'implémentation</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero__inner">
+    <div class="hero__tag">Design Critique — Niveau Senior</div>
+    <h1 class="hero__title">Audit Dashboard Pharmacie MedFinder</h1>
+    <p class="hero__subtitle">Analyse complète + proposition de redesign orienté action et pilotage métier</p>
+    <div class="hero__meta">
+      <div class="hero__meta-item"><strong>Application</strong> — MedFinder Frontend (Angular)</div>
+      <div class="hero__meta-item"><strong>Utilisateurs</strong> — Pharmacien (principal) + Assistant</div>
+      <div class="hero__meta-item"><strong>Fichiers analysés</strong> — 22 composants/services</div>
+      <div class="hero__meta-item"><strong>Verdict global</strong> — Dashboard à refondre, architecture fragile</div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ═══════════════════════════════════ SECTION 1 — AUDIT ═══════════════════ -->
+  <section class="section" id="audit">
+    <h2 class="section-title" data-num="1">Audit critique du dashboard actuel</h2>
+    <p class="section-sub">Analyse basée sur la lecture complète des 22 fichiers source. Ce qui suit n'est pas théorique.</p>
+
+    <div class="verdict">
+      <div class="verdict__title">⚠ Verdict global</div>
+      <div class="verdict__text">
+        Le dashboard actuel est un assemblage de composants décoratifs avec des <strong>données entièrement hardcodées</strong> et une hiérarchie d'information inversée. Il ne pilote pas, il illustre. Aucune des 3 sources de données critiques — réservations, stock, notifications — n'est réellement connectée dans les composants du dashboard. Le pharmacien qui ouvre ce dashboard ne voit pas la réalité de sa pharmacie.
+      </div>
+    </div>
+
+    <div class="issues-grid">
+
+      <div class="issue-card issue-card--critical">
+        <div class="issue-card__tag">🔴 Critique — Fonctionnel</div>
+        <div class="issue-card__title">Données 100% hardcodées dans 3 composants</div>
+        <div class="issue-card__text">
+          <code class="issue-card__code">DashboardReservationListComponent</code> — 5 fausses réservations (RES-001 à RES-005), aucun appel à <code>PharmacyReservationService</code>.<br><br>
+          <code class="issue-card__code">NotifPanelComponent</code> — 4 notifications fictives codées en dur, aucun appel à <code>PharmacyNotificationService</code>.<br><br>
+          <code class="issue-card__code">WeeklyActivityChartComponent</code> — Reçoit <code>weekStats</code> qui sont des données statiques définies dans <code>pharmacy-dashboard.component.ts</code>. Jamais rechargées depuis le backend.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--critical">
+        <div class="issue-card__tag">🔴 Critique — Mauvaise métrique principale</div>
+        <div class="issue-card__title">Le chart "Confirmées vs Refusées" est le mauvais signal</div>
+        <div class="issue-card__text">
+          Pour un pharmacien, les "refusées" ne sont PAS le problème prioritaire. Le vrai risque opérationnel, c'est : combien de réservations confirmées n'ont jamais été récupérées ? <br><br>
+          L'axe pertinent est <strong>Récupérées vs Perdues (Expirées + Annulées)</strong>. Ce qui est actuellement montré donne une lecture superficielle et sans valeur décisionnelle.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--critical">
+        <div class="issue-card__tag">🔴 Critique — StatCardsRow absent</div>
+        <div class="issue-card__title">Le composant KPI existe mais n'est pas utilisé</div>
+        <div class="issue-card__text">
+          <code class="issue-card__code">StatCardsRowComponent</code> a été créé avec des cartes "À traiter" et "Stock sensible" — deux vrais signaux d'action immédiate. Mais ce composant n'est <strong>jamais importé ni affiché</strong> dans le dashboard HTML actuel. C'est le bon début, abandonné en route.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--critical">
+        <div class="issue-card__tag">🔴 Critique — Aucune gestion de rôle</div>
+        <div class="issue-card__title">Zéro différenciation Pharmacien / Assistant</div>
+        <div class="issue-card__text">
+          La sidebar fait un excellent travail de filtrage par rôle. Mais le dashboard HTML n'a aucun <code>@if (currentUser()?.role === 'PHARMACIEN')</code>. Un assistant connecté voit exactement le même dashboard qu'un pharmacien — sans la moindre adaptation de contenu.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--major">
+        <div class="issue-card__tag">🟠 Majeur — Hiérarchie inversée</div>
+        <div class="issue-card__title">Les alertes stock apparaissent en bas de page</div>
+        <div class="issue-card__text">
+          L'ordre actuel : Chart d'activité → Donut → Liste réservations → Notifications → Alertes stock. Les ruptures de stock — priorité maximale — sont la dernière chose visible sur le dashboard, après un scroll. Un pharmacien qui ouvre l'app à 8h doit voir les ruptures en premier.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--major">
+        <div class="issue-card__tag">🟠 Majeur — Donut chart mal utilisé</div>
+        <div class="issue-card__title">Répartition des statuts : décoratif, pas actionnable</div>
+        <div class="issue-card__text">
+          Un donut chart "Confirmées / Récupérées / Expirées / En attente" force à comparer des proportions entre des statuts qui n'ont aucune raison d'être comparés visuellement. Ce n'est pas une information qui déclenche une action. C'est une illustration. Le vrai signal actionnable aurait dû être un taux de conversion clair avec tendance.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--major">
+        <div class="issue-card__tag">🟠 Majeur — Panneau notifications redondant</div>
+        <div class="issue-card__title">3 badges de notifications pour la même info</div>
+        <div class="issue-card__text">
+          La topbar affiche un badge de notifications. La sidebar affiche un badge de notifications. Et le dashboard affiche un panneau de notifications. Avec des données hardcodées. Cette redondance crée du bruit visuel sans valeur ajoutée. Le dashboard doit montrer des alertes actionnables, pas une 3ème copie des notifs.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--major">
+        <div class="issue-card__tag">🟠 Majeur — Pas de taux de conversion</div>
+        <div class="issue-card__title">Aucun indicateur de performance clé</div>
+        <div class="issue-card__text">
+          Le seul vrai KPI métier d'une pharmacie en mode réservation c'est : parmi les réservations traitées, combien ont abouti à un client servi ? Ce ratio (Récupérées / Total traité) n'existe nulle part dans le dashboard. C'est la donnée la plus importante pour piloter.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--major">
+        <div class="issue-card__tag">🟠 Majeur — Réclamations absentes</div>
+        <div class="issue-card__title">Une section de navigation sans représentation dashboard</div>
+        <div class="issue-card__text">
+          Les réclamations sont dans la sidebar avec leur propre entrée de navigation. Elles font partie des informations prioritaires à surveiller (vous le dites vous-même). Pourtant, aucun compteur, aucune alerte réclamation n'est visible dans le dashboard.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--minor">
+        <div class="issue-card__tag">🔵 Mineur — Header décoratif</div>
+        <div class="issue-card__title">"Bonjour Dr. X + Pharmacie opérationnelle" : aucune valeur</div>
+        <div class="issue-card__text">
+          La salutation personnalisée est sympathique mais la topbar gère déjà le nom et le rôle de l'utilisateur. Dupliquer cette info en H1 de page gaspille de l'espace primaire. Et le badge "Pharmacie opérationnelle" est <strong>toujours vert</strong> — statique, jamais dynamique. Il ne dit rien.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--minor">
+        <div class="issue-card__tag">🔵 Mineur — Chart.js chargé plusieurs fois</div>
+        <div class="issue-card__title">Double injection de script CDN dans le DOM</div>
+        <div class="issue-card__text">
+          <code class="issue-card__code">WeeklyActivityChartComponent</code> vérifie <code>document.getElementById('chartjs-cdn')</code> avant d'injecter le script. Mais <code class="issue-card__code">ReservationLifecycleCardComponent</code> fait un <code>document.createElement('script')</code> sans cette vérification. Chart.js est donc potentiellement chargé deux fois.
+        </div>
+      </div>
+
+      <div class="issue-card issue-card--minor">
+        <div class="issue-card__tag">🔵 Mineur — Assistants absents</div>
+        <div class="issue-card__title">La page "Assistants" n'a aucun reflet dans le dashboard</div>
+        <div class="issue-card__text">
+          Le pharmacien a une page Assistants complète avec <code>AssistantsFacade</code> qui expose <code>activeCount</code> et <code>totalCount</code>. Ces données sont disponibles, mais aucune ne remonte dans le dashboard — même pour le pharmacien uniquement.
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════ SECTION 2 — ARCHITECTURE ═══════════════ -->
+  <section class="section" id="architecture">
+    <h2 class="section-title" data-num="2">Nouvelle architecture de page</h2>
+    <p class="section-sub">4 zones claires, ordre orienté urgence → pilotage → équipe. Rôles différenciés.</p>
+
+    <table class="arch-table" style="margin-bottom: 1.5rem;">
+      <thead>
+        <tr>
+          <th>Zone</th>
+          <th>Blocs</th>
+          <th>Visibilité</th>
+          <th>Logique</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="zone-num">ZONE 1</span><br><strong>KPI Row — Action immédiate</strong></td>
+          <td>
+            <span class="role-badge role-badge--pharmacien">💊</span> Réservations en attente (lien → /reservations)<br>
+            <span class="role-badge role-badge--pharmacien">💊</span> Ruptures de stock (lien → /stock?filter=rupture)<br>
+            <span class="role-badge role-badge--pharmacien">💊</span> Stocks faibles (lien → /stock?filter=faible)<br>
+            <span class="role-badge role-badge--pharmacien">💊</span> Réclamations reçues (lien → /reclamations)
+          </td>
+          <td><span class="role-badge role-badge--shared">Partagé</span> Pharmacien + Assistant</td>
+          <td>4 cartes cliquables, valeurs dynamiques, couleur sémantique (rouge/orange selon seuil). Pas de chart.</td>
+        </tr>
+        <tr>
+          <td><span class="zone-num">ZONE 2</span><br><strong>Monitoring opérationnel</strong></td>
+          <td>
+            Col. gauche (2/3) : Liste top-5 réservations en attente, triées par ancienneté<br>
+            Col. droite (1/3) : Alertes stock critiques — ruptures d'abord, puis faibles
+          </td>
+          <td><span class="role-badge role-badge--shared">Partagé</span> Pharmacien + Assistant</td>
+          <td>Données réelles depuis les services. Chaque ligne est cliquable. CTA "Voir toutes" vers les pages métier. Pas de chart.</td>
+        </tr>
+        <tr>
+          <td><span class="zone-num">ZONE 3</span><br><strong>Performance opérationnelle</strong></td>
+          <td>
+            Col. gauche (1/3) : Scorecard de conversion — taux récupérées/(récupérées+expirées+annulées), compteurs détaillés<br>
+            Col. droite (2/3) : Bar chart "Récupérées vs Perdues" 7 derniers jours
+          </td>
+          <td><span class="role-badge role-badge--shared">Partagé</span> Pharmacien + Assistant</td>
+          <td>Chart remplace entièrement le chart actuel. Axe : récupérées (vert) vs expirées+annulées (rouge). Données backend réelles.</td>
+        </tr>
+        <tr>
+          <td><span class="zone-num">ZONE 4</span><br><strong>Équipe — Assistants actifs</strong></td>
+          <td>
+            Mini-cartes des assistants : avatar, nom, statut (ACTIF / EN_ATTENTE / INACTIF)<br>
+            Compteur : N actifs / N total
+          </td>
+          <td><span class="role-badge role-badge--pharmacien">🔒 Pharmacien uniquement</span></td>
+          <td><code>@if (currentUser()?.role === 'PHARMACIEN')</code> dans le template. Données depuis <code>AssistantsFacade</code>. CTA vers /pharmacy/assistants.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="compare">
+      <div class="compare__col compare__col--bad">
+        <div class="compare__label">Ordre actuel (problème)</div>
+        <div class="compare__item">Header salutation</div>
+        <div class="compare__item">Chart hebdomadaire (données fictives)</div>
+        <div class="compare__item">Donut répartition statuts</div>
+        <div class="compare__item">Liste réservations (données fictives)</div>
+        <div class="compare__item">Panneau notifications (données fictives)</div>
+        <div class="compare__item">Alertes stock (tout en bas)</div>
+      </div>
+      <div class="compare__col compare__col--good">
+        <div class="compare__label">Ordre proposé (orienté urgence)</div>
+        <div class="compare__item">KPI row d'action immédiate (4 cartes cliquables)</div>
+        <div class="compare__item">Réservations en attente (données réelles, top 5)</div>
+        <div class="compare__item">Alertes stock critiques (ruptures prioritaires)</div>
+        <div class="compare__item">Scorecard de conversion + bar chart</div>
+        <div class="compare__item">Zone équipe (pharmacien uniquement)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════ SECTION 3 — WIREFRAME ══════════════════ -->
+  <section class="section" id="wireframe">
+    <h2 class="section-title" data-num="3">Wireframe annotated — Vue pharmacien</h2>
+    <p class="section-sub">Mockup haute-fidélité de la proposition. Les données sont représentatives. Interactif : cliquez sur les KPI.</p>
+
+    <div class="wireframe-container">
+      <!-- Topbar -->
+      <div class="wireframe-topbar">
+        <div class="wf-logo">⬡ MedFinder</div>
+        <div class="wf-topbar-right">
+          <span>Mercredi 29 avril 2026</span>
+          <span>🔔 <strong style="color:#dc2626">3</strong></span>
+          <span>Dr. Nada — <em>Pharmacien</em></span>
+        </div>
+      </div>
+
+      <!-- Shell -->
+      <div class="wireframe-shell">
+        <!-- Sidebar -->
+        <div class="wireframe-sidebar">
+          <div class="wf-nav-item active">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Tableau de bord
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Réservations <span class="badge">7</span>
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Stock
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Notifications <span class="badge">3</span>
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Réclamations <span class="badge" style="background:#f97316">2</span>
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Ma pharmacie
+          </div>
+          <div class="wf-nav-item">
+            <span class="wf-nav-icon" style="border-radius:3px"></span>
+            Assistants
+          </div>
+        </div>
+
+        <!-- Main content -->
+        <div class="wireframe-main">
+
+          <!-- ZONE 1 — KPI -->
+          <div class="wf-zone">
+            <div class="wf-zone-label">ZONE 1 — Action immédiate <span class="role-badge role-badge--shared" style="font-size:0.6rem">Partagé</span></div>
+            <div class="wf-kpi-row">
+              <div class="wf-kpi wf-kpi--warning" onclick="this.style.transform='scale(0.97)';setTimeout(()=>this.style.transform='',100)">
+                <div class="wf-kpi__label">Réservations en attente</div>
+                <div class="wf-kpi__value">7</div>
+                <div class="wf-kpi__sub">Nécessitent une action</div>
+                <div class="wf-kpi__arrow">→ Gérer les réservations</div>
+              </div>
+              <div class="wf-kpi wf-kpi--danger" onclick="this.style.transform='scale(0.97)';setTimeout(()=>this.style.transform='',100)">
+                <div class="wf-kpi__label">Ruptures de stock</div>
+                <div class="wf-kpi__value">3</div>
+                <div class="wf-kpi__sub">Médicaments à 0</div>
+                <div class="wf-kpi__arrow">→ Voir les ruptures</div>
+              </div>
+              <div class="wf-kpi wf-kpi--orange" onclick="this.style.transform='scale(0.97)';setTimeout(()=>this.style.transform='',100)">
+                <div class="wf-kpi__label">Stocks faibles</div>
+                <div class="wf-kpi__value">8</div>
+                <div class="wf-kpi__sub">Sous seuil d'alerte</div>
+                <div class="wf-kpi__arrow">→ Voir les alertes</div>
+              </div>
+              <div class="wf-kpi wf-kpi--danger" onclick="this.style.transform='scale(0.97)';setTimeout(()=>this.style.transform='',100)">
+                <div class="wf-kpi__label">Réclamations reçues</div>
+                <div class="wf-kpi__value">2</div>
+                <div class="wf-kpi__sub">Non traitées</div>
+                <div class="wf-kpi__arrow">→ Traiter les réclamations</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ZONE 2 — Monitoring -->
+          <div class="wf-zone">
+            <div class="wf-zone-label">ZONE 2 — Monitoring opérationnel <span class="role-badge role-badge--shared" style="font-size:0.6rem">Partagé</span></div>
+            <div class="wf-monitor-row">
+              <!-- Réservations en attente -->
+              <div class="wf-card">
+                <div class="wf-card__header">
+                  <div class="wf-card__title">
+                    Réservations en attente
+                    <span class="wf-card__badge">7</span>
+                  </div>
+                  <div class="wf-card__link">Voir toutes →</div>
+                </div>
+                <div class="wf-card__body">
+                  <div class="wf-res-row">
+                    <div class="wf-res-avatar">AB</div>
+                    <div>
+                      <div class="wf-res-name">Ahmed Ben Salem</div>
+                      <div class="wf-res-meds">Doliprane 1000mg · Amoxicilline 500mg</div>
+                    </div>
+                    <span class="wf-res-ordo">Avec ordonnance</span>
+                    <div class="wf-res-time">il y a 15 min</div>
+                  </div>
+                  <div class="wf-res-row">
+                    <div class="wf-res-avatar">FT</div>
+                    <div>
+                      <div class="wf-res-name">Fatma Trabelsi</div>
+                      <div class="wf-res-meds">Metformine 850mg</div>
+                    </div>
+                    <span class="wf-res-ordo wf-res-ordo--no">Sans ordonnance</span>
+                    <div class="wf-res-time">il y a 45 min</div>
+                  </div>
+                  <div class="wf-res-row">
+                    <div class="wf-res-avatar">MC</div>
+                    <div>
+                      <div class="wf-res-name">Mohamed Chaabane</div>
+                      <div class="wf-res-meds">Ventoline 100mcg · Flixotide</div>
+                    </div>
+                    <span class="wf-res-ordo">Avec ordonnance</span>
+                    <div class="wf-res-time">il y a 2h</div>
+                  </div>
+                  <div class="wf-res-row">
+                    <div class="wf-res-avatar">SG</div>
+                    <div>
+                      <div class="wf-res-name">Sonia Gharbi</div>
+                      <div class="wf-res-meds">Levothyrox 100mcg</div>
+                    </div>
+                    <span class="wf-res-ordo wf-res-ordo--no">Sans ordonnance</span>
+                    <div class="wf-res-time">il y a 3h</div>
+                  </div>
+                  <div class="wf-res-row" style="opacity:0.6">
+                    <div class="wf-res-avatar">KM</div>
+                    <div>
+                      <div class="wf-res-name">Karim Mansouri</div>
+                      <div class="wf-res-meds">Ibuprofène 400mg · Spasfon</div>
+                    </div>
+                    <span class="wf-res-ordo">Avec ordonnance</span>
+                    <div class="wf-res-time">il y a 5h</div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Alertes stock -->
+              <div class="wf-card">
+                <div class="wf-card__header">
+                  <div class="wf-card__title">
+                    Alertes stock
+                    <span class="wf-card__badge wf-card__badge--danger">11</span>
+                  </div>
+                  <div class="wf-card__link">Gérer →</div>
+                </div>
+                <div class="wf-card__body">
+                  <div style="padding: 0.4rem 1.1rem; font-size: 0.7rem; font-weight: 700; color: var(--danger); text-transform: uppercase; letter-spacing: 0.06em; background: var(--danger-light); border-bottom: 1px solid #fca5a5;">Ruptures (3)</div>
+                  <div class="wf-alert-row">
+                    <span class="wf-alert-name">Ventoline 100mcg</span>
+                    <span class="wf-alert-qty wf-alert-qty--rupture">0 unité</span>
+                    <span class="wf-alert-badge wf-alert-badge--rupture">Rupture</span>
+                  </div>
+                  <div class="wf-alert-row">
+                    <span class="wf-alert-name">Augmentin 1g</span>
+                    <span class="wf-alert-qty wf-alert-qty--rupture">0 unité</span>
+                    <span class="wf-alert-badge wf-alert-badge--rupture">Rupture</span>
+                  </div>
+                  <div class="wf-alert-row">
+                    <span class="wf-alert-name">Efferalgan 500mg</span>
+                    <span class="wf-alert-qty wf-alert-qty--rupture">0 unité</span>
+                    <span class="wf-alert-badge wf-alert-badge--rupture">Rupture</span>
+                  </div>
+                  <div style="padding: 0.4rem 1.1rem; font-size: 0.7rem; font-weight: 700; color: var(--warning); text-transform: uppercase; letter-spacing: 0.06em; background: var(--warning-light); border-bottom: 1px solid #fde68a; border-top: 1px solid var(--gray-100);">Stocks faibles (8)</div>
+                  <div class="wf-alert-row">
+                    <span class="wf-alert-name">Doliprane 1000mg</span>
+                    <span class="wf-alert-qty wf-alert-qty--faible">4 unités</span>
+                    <span class="wf-alert-badge wf-alert-badge--faible">Faible</span>
+                  </div>
+                  <div class="wf-alert-row">
+                    <span class="wf-alert-name">Metformine 850mg</span>
+                    <span class="wf-alert-qty wf-alert-qty--faible">6 unités</span>
+                    <span class="wf-alert-badge wf-alert-badge--faible">Faible</span>
+                  </div>
+                  <div class="wf-alert-row" style="opacity:0.7; font-size:0.78rem; color:var(--gray-400); justify-content:center; padding:0.5rem;">
+                    + 6 autres alertes → Voir tout
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ZONE 3 — Performance -->
+          <div class="wf-zone">
+            <div class="wf-zone-label">ZONE 3 — Performance opérationnelle <span class="role-badge role-badge--shared" style="font-size:0.6rem">Partagé</span></div>
+            <div class="wf-perf-row">
+              <!-- Scorecard -->
+              <div class="wf-card">
+                <div class="wf-card__header">
+                  <div class="wf-card__title">Taux de conversion</div>
+                  <div style="font-size:0.72rem;color:var(--gray-400)">7 derniers jours</div>
+                </div>
+                <div class="wf-scorecard">
+                  <div style="font-size:0.78rem;color:var(--gray-600)">Réservations récupérées</div>
+                  <div class="wf-score-main">
+                    <div class="wf-score-value">73%</div>
+                    <div class="wf-score-label">des réservations<br>traitées</div>
+                  </div>
+                  <div style="font-size:0.72rem;color:var(--success);margin-bottom:0.75rem;">↑ +4% vs semaine précédente</div>
+                  <div class="wf-score-rows">
+                    <div class="wf-score-row">
+                      <div class="wf-score-row-label">
+                        <span class="wf-score-dot" style="background:var(--success)"></span>
+                        Récupérées
+                      </div>
+                      <div class="wf-score-row-value" style="color:var(--success)">41</div>
+                    </div>
+                    <div class="wf-score-row">
+                      <div class="wf-score-row-label">
+                        <span class="wf-score-dot" style="background:var(--danger)"></span>
+                        Expirées
+                      </div>
+                      <div class="wf-score-row-value" style="color:var(--danger)">11</div>
+                    </div>
+                    <div class="wf-score-row">
+                      <div class="wf-score-row-label">
+                        <span class="wf-score-dot" style="background:var(--gray-400)"></span>
+                        Annulées
+                      </div>
+                      <div class="wf-score-row-value" style="color:var(--gray-600)">4</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Bar chart -->
+              <div class="wf-card">
+                <div class="wf-card__header">
+                  <div class="wf-card__title">Récupérées vs Perdues</div>
+                  <div style="font-size:0.72rem;color:var(--gray-400)">Cette semaine</div>
+                </div>
+                <div class="wf-chart-body">
+                  <div class="wf-chart-sub">Vert = récupérées · Rouge = expirées + annulées</div>
+                  <div class="wf-chart-bars">
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:55px"></div><div class="wf-bar wf-bar--perdu" style="height:12px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:70px"></div><div class="wf-bar wf-bar--perdu" style="height:18px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:40px"></div><div class="wf-bar wf-bar--perdu" style="height:20px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:80px"></div><div class="wf-bar wf-bar--perdu" style="height:22px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:60px"></div><div class="wf-bar wf-bar--perdu" style="height:10px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:35px"></div><div class="wf-bar wf-bar--perdu" style="height:8px"></div></div></div>
+                    <div class="wf-bar-group"><div class="wf-bar-wrap"><div class="wf-bar wf-bar--rec" style="height:25px"></div><div class="wf-bar wf-bar--perdu" style="height:5px"></div></div></div>
+                  </div>
+                  <div class="wf-chart-labels">
+                    <div class="wf-chart-label">Lun</div>
+                    <div class="wf-chart-label">Mar</div>
+                    <div class="wf-chart-label">Mer</div>
+                    <div class="wf-chart-label">Jeu</div>
+                    <div class="wf-chart-label">Ven</div>
+                    <div class="wf-chart-label">Sam</div>
+                    <div class="wf-chart-label">Dim</div>
+                  </div>
+                  <div class="wf-chart-legend">
+                    <div class="wf-legend-item"><div class="wf-legend-dot" style="background:var(--success)"></div>Récupérées</div>
+                    <div class="wf-legend-item"><div class="wf-legend-dot" style="background:var(--danger);opacity:0.7"></div>Perdues (expirées + annulées)</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ZONE 4 — Équipe (pharmacien only) -->
+          <div class="wf-zone">
+            <div class="wf-zone-label">ZONE 4 — Équipe <span class="role-badge role-badge--pharmacien" style="font-size:0.6rem">🔒 Pharmacien uniquement</span></div>
+            <div class="wf-team-row">
+              <div class="wf-team-card">
+                <div class="wf-team-avatar">SM</div>
+                <div>
+                  <div class="wf-team-name">Sara Mansouri</div>
+                  <div class="wf-team-role">Assistante — Réservations</div>
+                </div>
+                <div class="wf-team-status">
+                  <span class="wf-status-dot wf-status-dot--active" title="Actif"></span>
+                </div>
+              </div>
+              <div class="wf-team-card">
+                <div class="wf-team-avatar">KA</div>
+                <div>
+                  <div class="wf-team-name">Karim Ayari</div>
+                  <div class="wf-team-role">Assistant — Stock</div>
+                </div>
+                <div class="wf-team-status">
+                  <span class="wf-status-dot wf-status-dot--active" title="Actif"></span>
+                </div>
+              </div>
+              <div class="wf-team-card">
+                <div class="wf-team-avatar">NB</div>
+                <div>
+                  <div class="wf-team-name">Nour Ben Ali</div>
+                  <div class="wf-team-role">Assistante — En attente</div>
+                </div>
+                <div class="wf-team-status">
+                  <span class="wf-status-dot wf-status-dot--pending" title="En attente d'activation"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /wireframe-main -->
+      </div><!-- /wireframe-shell -->
+    </div><!-- /wireframe-container -->
+  </section>
+
+  <!-- ═══════════════════════════════ SECTION 4 — CHARTS ════════════════════ -->
+  <section class="section" id="charts">
+    <h2 class="section-title" data-num="4">Recommandations sur les visualisations</h2>
+    <p class="section-sub">Pourquoi ces changements sont pertinents pour une pharmacie — et pas juste "plus beaux".</p>
+
+    <div class="compare">
+      <div class="compare__col compare__col--bad">
+        <div class="compare__label">Charts actuels — À abandonner</div>
+        <div class="compare__item">Bar chart empilé Confirmées/Refusées — Ne mesure pas ce qui compte (le résultat pour le patient)</div>
+        <div class="compare__item">Donut "Répartition des statuts" — Décoratif. Force une comparaison de proportions sans sens actionnable</div>
+        <div class="compare__item">Données hardcodées — Le chart ne reflète jamais la réalité</div>
+        <div class="compare__item">Double chargement Chart.js depuis CDN sans contrôle</div>
+      </div>
+      <div class="compare__col compare__col--good">
+        <div class="compare__label">Charts proposés — Orientés décision</div>
+        <div class="compare__item"><strong>Bar chart groupé Récupérées vs Perdues</strong> — Montre directement l'efficacité opérationnelle quotidienne</div>
+        <div class="compare__item"><strong>Scorecard de conversion (nombre + %) </strong> — Une seule métrique principale, avec sous-détail et tendance</div>
+        <div class="compare__item">Données réelles depuis <code>PharmacyReservationService.getAll()</code></div>
+        <div class="compare__item">Chart.js injecté une seule fois via le chart de performance</div>
+      </div>
+    </div>
+
+    <div style="background:white;border:1px solid var(--gray-200);border-radius:10px;padding:1.5rem;margin-top:1rem;">
+      <h3 style="font-size:1rem;font-weight:700;color:var(--gray-900);margin-bottom:1rem;">Pourquoi "Récupérées vs Perdues" et pas "Confirmées vs Refusées" ?</h3>
+      <p style="font-size:0.88rem;color:var(--gray-600);line-height:1.7;margin-bottom:0.75rem;">
+        Dans le flux métier d'une pharmacie, une réservation "confirmée" n'est pas un succès — c'est juste une promesse. Le succès, c'est quand le patient vient chercher son médicament (<strong>statut Récupérée</strong>). Une réservation qui expire, c'est un client perdu et potentiellement du stock immobilisé.
+      </p>
+      <p style="font-size:0.88rem;color:var(--gray-600);line-height:1.7;margin-bottom:0.75rem;">
+        Le chart actuel mesure l'activité de validation (<em>est-ce que le pharmacien a répondu à la réservation ?</em>). Le chart proposé mesure l'efficacité réelle (<em>est-ce que la réservation a abouti à un client servi ?</em>). Ce sont deux questions radicalement différentes, et seule la deuxième a de la valeur pour le pilotage.
+      </p>
+      <p style="font-size:0.88rem;color:var(--gray-600);line-height:1.7;">
+        La formule du taux de conversion à utiliser : <code style="background:var(--gray-100);padding:0.2rem 0.5rem;border-radius:4px;font-size:0.82rem;">Récupérées / (Récupérées + Expirées + Annulées) × 100</code>. Les "En attente" et "Confirmées" sont exclues car elles ne sont pas encore terminées.
+      </p>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════ SECTION 5 — RECOMMENDATIONS ═══════════════ -->
+  <section class="section" id="recommendations">
+    <h2 class="section-title" data-num="5">Recommandations design concrètes</h2>
+    <p class="section-sub">Densité, hiérarchie, couleurs, ton visuel — les règles à appliquer.</p>
+
+    <div class="rec-grid" style="margin-bottom:1.5rem;">
+
+      <div class="rec-card rec-card--teal">
+        <div class="rec-card__icon">📐</div>
+        <div class="rec-card__title">Densité d'information</div>
+        <div class="rec-card__text">4 zones maximum. Pas de scroll infini. Chaque zone tient dans la hauteur visible ou commence juste sous le fold. Les KPI sont immédiatement visibles sans scroll sur un écran 1080p. Maximum 5 lignes par liste du dashboard.</div>
+      </div>
+
+      <div class="rec-card rec-card--teal">
+        <div class="rec-card__icon">🎯</div>
+        <div class="rec-card__title">Hiérarchie visuelle</div>
+        <div class="rec-card__text">Urgence → Monitoring → Performance → Équipe. Les chiffres d'action (en attente, ruptures) en typographie grande et grasse. Les labels en petite taille et couleur atténuée. Une seule valeur principale par KPI card — pas de sous-métrique concurrente.</div>
+      </div>
+
+      <div class="rec-card rec-card--amber">
+        <div class="rec-card__icon">🎨</div>
+        <div class="rec-card__title">Sémantique des couleurs</div>
+        <div class="rec-card__text">Rouge (#dc2626) = danger immédiat (ruptures, réclamations). Orange (#f97316) = attention requise (stocks faibles). Ambre (#f59e0b) = en attente d'action. Vert (#059669) = performance positive. Teal (#0d9488) = navigation, actions. Jamais de couleur décorative.</div>
+      </div>
+
+      <div class="rec-card rec-card--blue">
+        <div class="rec-card__icon">✨</div>
+        <div class="rec-card__title">Ton visuel</div>
+        <div class="rec-card__text">Sobre, clinique, crédible. Fond gris très clair (#f8fafc). Cartes blanches avec ombre légère ou simple border. Pas de gradient, pas de glassmorphism. Border-top colorée pour coder le type de carte (alerte = rouge, neutre = teal). Border-radius 8-10px maximum.</div>
+      </div>
+
+      <div class="rec-card rec-card--red">
+        <div class="rec-card__icon">🚫</div>
+        <div class="rec-card__title">Ce qu'il faut éviter absolument</div>
+        <div class="rec-card__text">Données hardcodées dans les composants dashboard. Charts décoratifs sans signal décisionnel. Badges de notification dupliqués 3 fois. Le dashboard header qui prend 80px pour dire "Bonjour". Donuts pour des proportions sans axe de comparaison clair.</div>
+      </div>
+
+      <div class="rec-card rec-card--teal">
+        <div class="rec-card__icon">📱</div>
+        <div class="rec-card__title">Responsive</div>
+        <div class="rec-card__text">KPI row : 2×2 sur mobile, 4×1 sur desktop. Monitor row : colonne unique sur mobile (réservations au dessus du stock). Performance row : colonne unique (scorecard en haut). Breakpoint lg (992px) déjà défini dans vos mixins — à utiliser tel quel.</div>
+      </div>
+
+    </div>
+
+    <!-- À éviter en détail -->
+    <h3 style="font-size:1rem;font-weight:700;color:var(--gray-900);margin-bottom:0.75rem;">Liste détaillée des anti-patterns à corriger</h3>
+    <div class="avoid-list">
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>DashboardReservationListComponent</strong> — Supprimer les 5 réservations hardcodées et connecter au vrai <span class="avoid-item__code">PharmacyReservationService</span> avec un filtre <span class="avoid-item__code">statut === StatutReservation.EnAttente</span>
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>NotifPanelComponent</strong> — Supprimer ou refactorer. Les notifications sont déjà dans la topbar et la sidebar. Si conservé, connecter au vrai <span class="avoid-item__code">PharmacyNotificationService</span>. En option, remplacer par la section "Réclamations" qui manque.
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>weekStats dans pharmacy-dashboard.component.ts</strong> — Données statiques à remplacer par un calcul dynamique depuis <span class="avoid-item__code">reservationService.getAll()</span> groupé par jour sur 7 jours glissants, avec filtres <span class="avoid-item__code">Recuperee</span>, <span class="avoid-item__code">Expiree</span>, <span class="avoid-item__code">Annulee</span>
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>WeeklyActivityChartComponent</strong> — Renommer en <span class="avoid-item__code">PerformanceChartComponent</span> et changer le dataset : remplacer <span class="avoid-item__code">confirmees/refusees</span> par <span class="avoid-item__code">recuperees/perdues</span>. Mettre à jour les couleurs (vert/rouge).
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>ReservationLifecycleCardComponent (donut)</strong> — Remplacer par le ScoreCard de conversion. Un seul chiffre principal (taux %) avec 3 sous-métriques textuelles. Plus besoin de Chart.js pour cette zone.
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>DashboardHeaderComponent</strong> — Supprimer ou réduire à une simple ligne. La topbar existante affiche déjà le nom, le rôle, la date et la pharmacie. Le composant header prend 80px de hauteur primaire pour une valeur quasi nulle.
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>Aucune gestion de rôle dans dashboard.html</strong> — Ajouter <span class="avoid-item__code">@if (currentUser()?.role === 'PHARMACIEN')</span> autour de la Zone 4 (équipe). Injecter <span class="avoid-item__code">AuthStorageService</span> dans le composant dashboard.
+        </div>
+      </div>
+      <div class="avoid-item">
+        <div class="avoid-item__icon">✗</div>
+        <div class="avoid-item__text">
+          <strong>StatCardsRowComponent non utilisé</strong> — Ce composant est la bonne direction. L'intégrer dans la nouvelle Zone 1 avec 4 cartes au lieu de 2 : en attente, ruptures, stocks faibles, réclamations. Connecter les valeurs aux vrais signals computés depuis les services.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═══════════════════════════════ SECTION 6 — PRIORITIES ═════════════════ -->
+  <section class="section" id="priorities">
+    <h2 class="section-title" data-num="6">Priorités d'implémentation</h2>
+    <p class="section-sub">Ordre de travail recommandé. Chaque étape est indépendante et livrable.</p>
+
+    <div class="priority-list">
+      <div class="priority-item">
+        <div class="priority-num priority-num--1">1</div>
+        <div>
+          <div class="priority-title">Connecter les données réelles — Blocker de crédibilité</div>
+          <div class="priority-text">
+            Remplacer les hardcoded data dans <code>DashboardReservationListComponent</code> (injecter <code>PharmacyReservationService</code>), <code>NotifPanelComponent</code>, et les <code>weekStats</code> statiques. Sans ça, tout le reste est cosmétique. C'est la modification la plus critique — un dashboard avec de fausses données n'a aucune valeur opérationnelle.
+          </div>
+        </div>
+      </div>
+
+      <div class="priority-item">
+        <div class="priority-num priority-num--2">2</div>
+        <div>
+          <div class="priority-title">Réorganiser la page — Zone 1 KPI Row en premier</div>
+          <div class="priority-text">
+            Activer <code>StatCardsRowComponent</code> (il est déjà écrit) et l'étendre à 4 cartes. Remonter les alertes stock juste après les réservations en attente. Supprimer le DashboardHeaderComponent ou le réduire drastiquement. Ce changement améliore immédiatement la lisibilité sans toucher au backend.
+          </div>
+        </div>
+      </div>
+
+      <div class="priority-item">
+        <div class="priority-num priority-num--3">3</div>
+        <div>
+          <div class="priority-title">Ajouter le gating de rôle dans le dashboard</div>
+          <div class="priority-text">
+            Injecter <code>AuthStorageService</code> dans <code>PharmacyDashboardComponent</code> et exposer un signal <code>isPharmacien</code>. Wraper la Zone 4 (équipe) avec <code>@if (isPharmacien())</code>. Ajouter les compteurs d'assistants via <code>AssistantsFacade</code>. Travail : ~2h, impact : fort.
+          </div>
+        </div>
+      </div>
+
+      <div class="priority-item">
+        <div class="priority-num priority-num--4">4</div>
+        <div>
+          <div class="priority-title">Remplacer le chart "Confirmées/Refusées" par "Récupérées/Perdues"</div>
+          <div class="priority-text">
+            Modifier <code>WeeklyActivityChartComponent</code> pour accepter un nouveau type de données. Calculer côté dashboard component les stats par jour sur 7 jours glissants depuis les réservations chargées, en groupant par <code>createdAt</code>. Changer les couleurs et les labels du chart.
+          </div>
+        </div>
+      </div>
+
+      <div class="priority-item">
+        <div class="priority-num priority-num--5">5</div>
+        <div>
+          <div class="priority-title">Créer le ScoreCard de conversion — Nouveau composant</div>
+          <div class="priority-text">
+            Remplacer le donut <code>ReservationLifecycleCardComponent</code> par un composant <code>ConversionScoreCardComponent</code> qui affiche le taux de conversion + 3 sous-métriques. Aucun besoin de Chart.js. C'est du pur template HTML. Réutilisable dans le futur dashboard assistant.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<!-- Footer -->
+<div style="background: var(--gray-900); color: var(--gray-400); text-align: center; padding: 1.5rem; font-size: 0.8rem; margin-top: 2rem;">
+  MedFinder — Dashboard Audit · Design Critique Senior · Angular Frontend · Pharmacien + Assistant
+</div>
+
+</body>
+</html>

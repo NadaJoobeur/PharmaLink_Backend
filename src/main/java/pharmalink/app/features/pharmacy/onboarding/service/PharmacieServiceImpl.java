@@ -3,6 +3,8 @@ package pharmalink.app.features.pharmacy.onboarding.service;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import pharmalink.app.common.exception.BadRequestException;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.domain.pharmacies.mapper.PharmacieMapper;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
@@ -19,17 +21,24 @@ public class PharmacieServiceImpl implements PharmacieService {
     private final PharmacieRepository pharmacieRepository;
     private final PharmacieMapper pharmacieMapper;
     private final PharmacieDocumentStorageService pharmacieDocumentStorageService;
+    private final UtilisateurRepository utilisateurRepository;
 
     @Override
     // Enregistre la pharmacie puis stocke les pieces justificatives associees.
     public PharmacieResponse register(PharmacieRegisterRequest request) {
-        if (pharmacieRepository.existsByOwnerEmail(request.getOwnerEmail())) {
+        String normalizedOwnerEmail = normalizeEmail(request.getOwnerEmail());
+
+        if (pharmacieRepository.existsByOwnerEmailIgnoreCase(normalizedOwnerEmail)) {
             throw new RuntimeException(
-                    "Une demande existe deja pour cet email : " + request.getOwnerEmail()
+                    "Une demande existe deja pour cet email : " + normalizedOwnerEmail
             );
         }
 
-        Pharmacie pharmacie = buildPharmacie(request);
+        if (utilisateurRepository.existsByEmailIgnoreCase(normalizedOwnerEmail)) {
+            throw new BadRequestException("Un utilisateur existe deja avec cet email proprietaire");
+        }
+
+        Pharmacie pharmacie = buildPharmacie(request, normalizedOwnerEmail);
         Pharmacie savedPharmacie = pharmacieRepository.save(pharmacie);
 
         try {
@@ -58,7 +67,7 @@ public class PharmacieServiceImpl implements PharmacieService {
     }
 
     // Prepare l entite pharmacie avant son premier enregistrement.
-    private Pharmacie buildPharmacie(PharmacieRegisterRequest request) {
+    private Pharmacie buildPharmacie(PharmacieRegisterRequest request, String normalizedOwnerEmail) {
         Pharmacie pharmacie = new Pharmacie();
 
         pharmacie.setNom(request.getNom());
@@ -76,7 +85,7 @@ public class PharmacieServiceImpl implements PharmacieService {
 
         pharmacie.setOwnerNom(request.getOwnerNom());
         pharmacie.setOwnerPrenom(request.getOwnerPrenom());
-        pharmacie.setOwnerEmail(request.getOwnerEmail());
+        pharmacie.setOwnerEmail(normalizedOwnerEmail);
         pharmacie.setOwnerTelephone(request.getOwnerTelephone());
 
         pharmacie.setStatut(StatutPharmacie.EN_ATTENTE);
@@ -84,5 +93,9 @@ public class PharmacieServiceImpl implements PharmacieService {
         pharmacie.setMotifRefus(null);
 
         return pharmacie;
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase();
     }
 }

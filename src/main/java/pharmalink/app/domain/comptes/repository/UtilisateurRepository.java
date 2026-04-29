@@ -27,6 +27,9 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
     // Verifie rapidement si un email existe deja.
     boolean existsByEmail(String email);
 
+    // Verifie rapidement si un email existe deja sans tenir compte de la casse.
+    boolean existsByEmailIgnoreCase(String email);
+
     // Retourne tous les utilisateurs sauf celui portant cet email.
     List<Utilisateur> findAllByEmailNotOrderByDateInscriptionDesc(String email);
 
