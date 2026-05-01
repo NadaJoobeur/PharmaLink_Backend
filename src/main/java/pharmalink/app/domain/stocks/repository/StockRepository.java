@@ -4,14 +4,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
-
-import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.domain.pharmacies.model.StatutPharmacie;
+import pharmalink.app.domain.stocks.model.Stock;
 
 @Repository
 // Provides stock queries used by pharmacy management and patient search.
@@ -69,6 +69,19 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
 
     // Returns one stock row for a pharmacy and a medication.
     Optional<Stock> findByPharmacieIdAndMedicamentId(Long pharmacieId, Long medicamentId);
+
+    // Locks one stock row before changing its quantity.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select s
+            from Stock s
+            where s.pharmacie.id = :pharmacieId
+              and s.medicament.id = :medicamentId
+            """)
+    Optional<Stock> findByPharmacieIdAndMedicamentIdForUpdate(
+            @Param("pharmacieId") Long pharmacieId,
+            @Param("medicamentId") Long medicamentId
+    );
 
     // Returns one stock row of a pharmacy with medication details loaded.
     @Query("""

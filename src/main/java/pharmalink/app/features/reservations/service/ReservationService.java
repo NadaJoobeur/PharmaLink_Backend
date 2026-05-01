@@ -2,8 +2,8 @@ package pharmalink.app.features.reservations.service;
 
 import java.util.List;
 import pharmalink.app.features.reservations.dto.CreerReservationRequest;
-import pharmalink.app.features.reservations.dto.ReservationResponse;
 import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequest;
+import pharmalink.app.features.reservations.dto.ReservationResponse;
 
 // Declares reservation operations exposed through shared authenticated API.
 public interface ReservationService {
@@ -26,10 +26,18 @@ public interface ReservationService {
     /**
      * Updates reservation status when authorized for authenticated user.
      */
-    ReservationResponse updateStatutReservation(String reservationId, MettreAJourStatutReservationRequest request);
+    ReservationResponse updateStatutReservation(
+            String reservationId,
+            MettreAJourStatutReservationRequest request
+    );
 
     /**
      * Deletes one reservation when authorized for authenticated user.
      */
     void deleteReservation(String reservationId);
+
+    /**
+     * Expires confirmed reservations whose deadline has passed.
+     */
+    int expireConfirmedReservationsAutomatically();
 }
