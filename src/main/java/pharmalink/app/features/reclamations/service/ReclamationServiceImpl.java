@@ -40,6 +40,31 @@ public class ReclamationServiceImpl implements ReclamationService {
 
     @Override
     @Transactional
+    public void deleteCurrentUserReclamation(Long id) {
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
+        requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
+
+        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+
+        Reclamation reclamation = reclamationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Réclamation introuvable : " + id));
+
+        if (!reclamation.getSenderEmail().equalsIgnoreCase(authenticatedEmail)) {
+            throw new UnauthorizedException("Accès refusé à la réclamation : " + id);
+        }
+
+        notificationUtilisateurRepository.deleteByUtilisateurIdAndReservationIdAndType(
+                authenticatedUser.getId(),
+                reclamation.getId(),
+                TypeNotification.ALERT
+        );
+
+        reclamationRepository.delete(reclamation);
+    }
+
+
+    @Override
+    @Transactional
     // Creates a reclamation after applying request contract validations.
     public ReclamationResponse create(CreerReclamationRequest request) {
         Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();

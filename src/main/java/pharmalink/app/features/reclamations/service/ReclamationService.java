@@ -32,6 +32,11 @@ public interface ReclamationService {
      * Returns one reclamation by ID — accessible only by its sender.
      */
     ReclamationResponse getById(Long id);
+    /**
+     * Deletes one reclamation belonging to the authenticated sender.
+     */
+    void deleteCurrentUserReclamation(Long id);
+
 }
 
 

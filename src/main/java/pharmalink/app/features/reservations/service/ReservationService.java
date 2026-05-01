@@ -27,6 +27,9 @@ public interface ReservationService {
      * Updates reservation status when authorized for authenticated user.
      */
     ReservationResponse updateStatutReservation(String reservationId, MettreAJourStatutReservationRequest request);
+
+    /**
+     * Deletes one reservation when authorized for authenticated user.
+     */
+    void deleteReservation(String reservationId);
 }
-
-

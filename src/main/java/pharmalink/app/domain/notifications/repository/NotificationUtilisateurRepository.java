@@ -15,4 +15,7 @@ public interface NotificationUtilisateurRepository extends JpaRepository<Notific
 
 // Loads one notification by identifier and account ownership.
     Optional<NotificationUtilisateur> findByIdAndUtilisateurId(Long id, Long utilisateurId);
+// Deletes one notification by identifier and account ownership.
+void deleteByUtilisateurIdAndReservationIdAndType(Long utilisateurId, Long reservationId, pharmalink.app.domain.notifications.model.TypeNotification type);
+
 }

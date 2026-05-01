@@ -18,7 +18,7 @@ public interface NotificationPatientRepository extends JpaRepository<Notificatio
 
 // Loads all unread notifications of one patient — used by markAllRead.
     List<NotificationPatient> findByPatientIdAndReadFalse(Long patientId);
+
+// Deletes all notifications linked to one reservation.
+    void deleteByReservationId(Long reservationId);
 }
-
-
-

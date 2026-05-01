@@ -35,12 +35,15 @@ import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequ
 import pharmalink.app.features.reservations.dto.ReservationResponse;
 import pharmalink.app.features.reservations.mapper.ReservationMapper;
 import pharmalink.app.security.CurrentUserService;
+import java.util.EnumSet;
+import pharmalink.app.domain.notifications.repository.NotificationPharmacieRepository;
 
 @Service
 @RequiredArgsConstructor
 // Implémente le cycle de vie des réservations avec contrôle d'accès par rôle.
 public class ReservationServiceImpl implements ReservationService {
 
+    private final NotificationPharmacieRepository notificationPharmacieRepository;
     private final ReservationRepository reservationRepository;
     private final PharmacieRepository pharmacieRepository;
     private final MedicamentRepository medicationRepository;
@@ -49,6 +52,13 @@ public class ReservationServiceImpl implements ReservationService {
     private final NotificationPatientRepository notificationRepository;
     // Service interne — crée les notifications pharmacie sans exposer de contrôleur dédié.
     private final NotificationPharmacieService notificationPharmacieService;
+
+    private static final EnumSet<TypeNotificationPharmacie> RESERVATION_NOTIFICATION_TYPES = EnumSet.of(
+            TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
+            TypeNotificationPharmacie.RESERVATION_CONFIRMEE,
+            TypeNotificationPharmacie.RESERVATION_EXPIREE,
+            TypeNotificationPharmacie.RESERVATION_ANNULEE
+    );
 
     @Override
     @Transactional
@@ -435,4 +445,32 @@ public class ReservationServiceImpl implements ReservationService {
         String trimmed = valeur.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
+        @Override
+    @Transactional
+    public void deleteReservation(String reservationId) {
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+
+        if (utilisateurConnecte.getRole() == Role.PATIENT) {
+            throw new UnauthorizedException(
+                    "Un patient ne peut pas supprimer une réservation depuis cet endpoint.");
+        }
+
+        if (utilisateurConnecte.getRole() == Role.ASSISTANT) {
+            exigerPermissionAssistantSiNecessaire(utilisateurConnecte, PermissionAssistant.RESERVATIONS);
+        }
+
+        Long idParse = parseIdentifiant(reservationId, "reservationId");
+        Reservation reservation = trouverReservationAccessible(idParse, utilisateurConnecte, reservationId);
+
+        notificationRepository.deleteByReservationId(reservation.getId());
+
+        notificationPharmacieRepository.deleteByPharmacieIdAndReferenceIdAndTypeIn(
+                reservation.getPharmacie().getId(),
+                reservation.getId(),
+                RESERVATION_NOTIFICATION_TYPES
+        );
+
+        reservationRepository.delete(reservation);
+    }
+
 }

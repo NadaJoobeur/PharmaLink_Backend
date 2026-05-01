@@ -27,6 +27,12 @@ public class NotificationController {
         return ResponseEntity.ok(notificationService.markAsRead(id));
     }
 
+    @PatchMapping("/{id}/unread")
+    // Marks one notification as unread.
+    public ResponseEntity<NotificationResponse> markAsUnread(@PathVariable String id) {
+        return ResponseEntity.ok(notificationService.markAsUnread(id));
+    }
+
     @PatchMapping("/read-all")
     // Marks all notifications as read for the authenticated user.
     public ResponseEntity<List<NotificationResponse>> markAllAsRead() {

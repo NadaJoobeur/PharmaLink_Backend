@@ -12,6 +12,9 @@ public interface NotificationService {
     /** Marks one notification as read for the authenticated user. */
     NotificationResponse markAsRead(String notificationId);
 
+    /** Marks one notification as unread for the authenticated user. */
+    NotificationResponse markAsUnread(String notificationId);
+
     /**
      * Marks all notifications as read for the authenticated user.
      */
