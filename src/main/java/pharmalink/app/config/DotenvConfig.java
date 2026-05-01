@@ -10,16 +10,16 @@ import java.util.Map;
 // Charge les variables du fichier .env dans l'environnement Spring.
 public class DotenvConfig implements
         ApplicationContextInitializer<ConfigurableApplicationContext> {
-            
+
     @Override
-// Injecte les variables utiles au projet avant le demarrage du contexte.
+    // Injecte les variables utiles au projet avant le demarrage du contexte.
     public void initialize(ConfigurableApplicationContext context) {
         Dotenv dotenv = Dotenv.configure()
                 .ignoreIfMissing()  // pas d'erreur si .env absent (prod)
                 .load();
-                System.out.println("DotenvConfig exÃ©cutÃ©");
+        System.out.println("DotenvConfig execute");
 
-                Map<String, Object> envVars = Map.ofEntries(
+        Map<String, Object> envVars = Map.ofEntries(
                 Map.entry("DB_URL", dotenv.get("DB_URL", "")),
                 Map.entry("DB_USER", dotenv.get("DB_USER", "")),
                 Map.entry("DB_PASS", dotenv.get("DB_PASS", "")),
@@ -40,18 +40,18 @@ public class DotenvConfig implements
                 Map.entry("MAIL_SMTP_STARTTLS_ENABLE", dotenv.get("MAIL_SMTP_STARTTLS_ENABLE", "false")),
                 Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", "")),
                 Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", "")),
-                Map.entry("APP_DEMO_SEED_ENABLED", dotenv.get("APP_DEMO_SEED_ENABLED", "false")),
+                Map.entry("APP_DEMO_SEED_ENABLED", dotenv.get("APP_DEMO_SEED_ENABLED", "true")),
                 Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get("APP_FRONTEND_VERIFY_URL", "http://localhost:8080/api/auth/verify-email")),
                 Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get("APP_FRONTEND_RESET_PASSWORD_URL", "http://localhost:4200/auth/reset-password")),
                 Map.entry("APP_MAIL_FROM", dotenv.get("APP_MAIL_FROM", "no-reply@pharmalink.local")),
                 Map.entry("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", dotenv.get("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", "1440")),
-                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get("APP_PASSWORD_RESET_EXPIRATION_MINUTES", "30"))
+                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get("APP_PASSWORD_RESET_EXPIRATION_MINUTES", "30")),
+                Map.entry("APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS", dotenv.get("APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS", "60000"))
         );
 
-
         context.getEnvironment()
-               .getPropertySources()
-               .addFirst(new MapPropertySource("dotenvConfig", envVars));
-               System.out.println("DB_URL = " + dotenv.get("DB_URL"));
+                .getPropertySources()
+                .addFirst(new MapPropertySource("dotenvConfig", envVars));
+        System.out.println("DB_URL = " + dotenv.get("DB_URL"));
     }
 }
