@@ -11,11 +11,12 @@ import pharmalink.app.shared.pharmacy.PharmacyOpeningStatusResolver;
 
 @Component
 @RequiredArgsConstructor
-// Maps pharmacy entities and stock details to search response DTOs.
+// Ce mapper transforme une pharmacie et ses stocks filtres en reponse patient.
 public class RecherchePharmaciesMapper {
 
     private final PharmacyOpeningStatusResolver pharmacyOpeningStatusResolver;
 
+    // Cette methode convertit une pharmacie en resultat exploitable par le front.
     public RecherchePharmaciesResponse toResponse(
             Pharmacie pharmacie,
             double distanceKm,

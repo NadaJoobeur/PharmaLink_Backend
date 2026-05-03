@@ -22,7 +22,7 @@ import pharmalink.app.shared.pharmacy.PharmacyOpeningStatusResolver;
 
 @Service
 @RequiredArgsConstructor
-// Implements patient pharmacy search using distance, opening state and stock availability.
+// Ce service recherche les pharmacies actives et n embarque les medicaments que si la recherche en depend.
 public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesService {
 
     private static final double EARTH_RADIUS_KM = 6371.0;
@@ -34,6 +34,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
 
     @Override
     @Transactional(readOnly = true)
+    // Cette methode filtre les pharmacies par distance et ne charge les stocks que si un medicament est cible.
     public List<RecherchePharmaciesResponse> search(
             Double radiusKm,
             Boolean onlyOpen,
@@ -57,7 +58,11 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
             return List.of();
         }
 
-        Map<Long, List<Stock>> stocksByPharmacy = loadStocksByPharmacy(filteredByOpen);
+        boolean withMedicationContext = !requestedMedicamentIds.isEmpty();
+
+        Map<Long, List<Stock>> stocksByPharmacy = withMedicationContext
+                ? loadStocksByPharmacy(filteredByOpen)
+                : Collections.emptyMap();
 
         List<RecherchePharmaciesResponse> results = new ArrayList<>();
 
@@ -73,18 +78,26 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
                 continue;
             }
 
-            List<Stock> stocks = stocksByPharmacy.getOrDefault(pharmacy.getId(), List.of());
-
-            if (!requestedMedicamentIds.isEmpty() && !hasAnyRequestedMedicament(stocks, requestedMedicamentIds)) {
+            if (!withMedicationContext) {
+                results.add(pharmacySearchMapper.toResponse(pharmacy, roundDistance(distanceKm), List.of()));
                 continue;
             }
 
-            results.add(pharmacySearchMapper.toResponse(pharmacy, roundDistance(distanceKm), stocks));
+            List<Stock> stocks = stocksByPharmacy.getOrDefault(pharmacy.getId(), List.of());
+
+            if (!hasAnyRequestedMedicament(stocks, requestedMedicamentIds)) {
+                continue;
+            }
+
+            List<Stock> responseStocks = filterResponseStocks(stocks, requestedMedicamentIds);
+
+            results.add(pharmacySearchMapper.toResponse(pharmacy, roundDistance(distanceKm), responseStocks));
         }
 
         return results;
     }
 
+    // Cette methode valide la presence des coordonnees patient.
     private void validateCoordinates(Double latitude, Double longitude) {
         if (latitude == null) {
             throw new BadRequestException("patientLatitude is required");
@@ -94,6 +107,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         }
     }
 
+    // Cette methode borne le rayon de recherche.
     private double normalizeRadius(Double radiusKm) {
         if (radiusKm == null) {
             return 5D;
@@ -106,6 +120,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return radiusKm;
     }
 
+    // Cette methode convertit les medicationIds recus depuis la requete.
     private Set<Long> parseMedicamentIds(List<String> medicationIds) {
         if (medicationIds == null || medicationIds.isEmpty()) {
             return Set.of();
@@ -136,6 +151,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return parsedIds;
     }
 
+    // Cette methode charge les stocks des pharmacies avec le detail medicament.
     private Map<Long, List<Stock>> loadStocksByPharmacy(List<Pharmacie> pharmacies) {
         List<Long> pharmacyIds = pharmacies.stream()
                 .map(Pharmacie::getId)
@@ -162,17 +178,22 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return stocksByPharmacy;
     }
 
+    // Cette methode verifie qu au moins un medicament demande est disponible dans la pharmacie.
     private boolean hasAnyRequestedMedicament(List<Stock> stocks, Set<Long> requestedMedicamentIds) {
-        if (requestedMedicamentIds.isEmpty()) {
-            return true;
-        }
-
         return stocks.stream()
                 .filter(stock -> stock.getQuantite() != null && stock.getQuantite() > 0)
                 .map(stock -> stock.getMedicament().getId())
                 .anyMatch(requestedMedicamentIds::contains);
     }
 
+    // Cette methode limite la reponse aux seuls medicaments lies a la recherche.
+    private List<Stock> filterResponseStocks(List<Stock> stocks, Set<Long> requestedMedicamentIds) {
+        return stocks.stream()
+                .filter(stock -> requestedMedicamentIds.contains(stock.getMedicament().getId()))
+                .toList();
+    }
+
+    // Cette methode calcule la distance entre le patient et la pharmacie.
     private double haversineDistanceKm(
             double lat1,
             double lon1,
@@ -192,6 +213,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
         return EARTH_RADIUS_KM * c;
     }
 
+    // Cette methode arrondit la distance pour l affichage.
     private double roundDistance(double value) {
         return Math.round(value * 100.0) / 100.0;
     }

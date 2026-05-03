@@ -18,12 +18,12 @@ public enum UniteDosageMedicament {
         this.apiValue = apiValue;
     }
 
-// Returns normalized API value for persistence and comparisons.
+    // Returns normalized API value for persistence and comparisons.
     public String toApiValue() {
         return apiValue;
     }
 
-// Parses and validates dosage unit from API input.
+    // Parses and validates dosage unit from API input.
     public static String normalize(String value) {
         if (value == null || value.isBlank()) {
             return MG.apiValue;
@@ -37,6 +37,13 @@ public enum UniteDosageMedicament {
 
         throw new BadRequestException("Unsupported dosageUnit: " + value);
     }
+
+    // Returns null when the search request does not specify a dosage unit.
+    public static String normalizeNullable(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+
+        return normalize(value);
+    }
 }
-
-

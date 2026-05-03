@@ -1,15 +1,16 @@
 package pharmalink.app.features.medicaments.mapper;
 
+import java.util.List;
 import org.springframework.stereotype.Component;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.features.medicaments.dto.RechercheMedicamentResponse;
 
 @Component
-// Maps medication entities to patient-facing DTOs.
+// Ce mapper convertit un medicament en carte exploitable par le front patient.
 public class MedicamentMapper {
 
-// Converts one medication entity into search response payload.
-    public RechercheMedicamentResponse toSearchResponse(Medicament medication) {
+    // Cette methode retourne une carte avec tous les IDs equivalents disponibles.
+    public RechercheMedicamentResponse toSearchResponse(Medicament medication, List<Long> allIds) {
         return RechercheMedicamentResponse.builder()
                 .id(medication.getId())
                 .name(medication.getNomCommercial())
@@ -19,8 +20,7 @@ public class MedicamentMapper {
                 .dosageUnit(medication.getUniteDosage())
                 .genericMedicament(null)
                 .genericOfId(null)
+                .allIds(allIds)
                 .build();
     }
 }
-
-

@@ -20,12 +20,12 @@ public class MedicationController {
     private final RechercheMedicamentService medicationSearchService;
 
     @GetMapping("/search")
-// Searches medications using the frontend query contract.
+    // Searches medications using the frontend query contract.
     public ResponseEntity<List<RechercheMedicamentResponse>> searchMedicaments(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) FormeMedicament form,
             @RequestParam(required = false) String dosageAmount,
-            @RequestParam(defaultValue = "mg") String dosageUnit
+            @RequestParam(required = false) String dosageUnit
     ) {
         List<RechercheMedicamentResponse> response = medicationSearchService.search(
                 query,
