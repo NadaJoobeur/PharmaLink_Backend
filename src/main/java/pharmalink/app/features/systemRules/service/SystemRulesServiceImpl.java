@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
+import pharmalink.app.domain.comptes.model.Admin;
 import pharmalink.app.domain.comptes.repository.AdminRepository;
 import pharmalink.app.domain.systemRules.model.RegleSysteme;
 import pharmalink.app.domain.systemRules.repository.RegleSystemeRepository;
@@ -27,20 +28,23 @@ public class SystemRulesServiceImpl implements SystemRulesService {
 
     @Override
     @Transactional(readOnly = true)
-    // Charge la configuration systeme courante.
+    // Charge la configuration systeme courante cote admin.
     public SystemRulesResponse getCurrentRules(String currentAdminEmail) {
-        ensureAdminExists(currentAdminEmail);
+        findAdminByEmail(currentAdminEmail);
+        return systemRulesMapper.toResponse(findCurrentRules());
+    }
 
-        RegleSysteme regleSysteme = regleSystemeRepository.findTopByOrderByDateMiseAJourDesc()
-                .orElseThrow(() -> new ResourceNotFoundException("Aucune regle systeme n est encore configuree"));
-
-        return systemRulesMapper.toResponse(regleSysteme);
+    @Override
+    @Transactional(readOnly = true)
+    // Charge la configuration systeme courante cote patient.
+    public SystemRulesResponse getCurrentRulesForPatient() {
+        return systemRulesMapper.toResponse(findCurrentRules());
     }
 
     @Override
     // Cree la premiere configuration systeme disponible.
     public SystemRulesResponse createRules(String currentAdminEmail, SystemRulesRequest request) {
-        ensureAdminExists(currentAdminEmail);
+        Admin currentAdmin = findAdminByEmail(currentAdminEmail);
         validateRules(request);
 
         if (regleSystemeRepository.findTopByOrderByDateMiseAJourDesc().isPresent()) {
@@ -49,6 +53,8 @@ public class SystemRulesServiceImpl implements SystemRulesService {
 
         RegleSysteme regleSysteme = new RegleSysteme();
         systemRulesMapper.updateEntityFromRequest(request, regleSysteme);
+        regleSysteme.setCreatedByAdmin(currentAdmin);
+        regleSysteme.setUpdatedByAdmin(currentAdmin);
 
         return systemRulesMapper.toResponse(regleSystemeRepository.save(regleSysteme));
     }
@@ -56,7 +62,7 @@ public class SystemRulesServiceImpl implements SystemRulesService {
     @Override
     // Met a jour une configuration systeme existante par son identifiant.
     public SystemRulesResponse updateRules(String currentAdminEmail, Long rulesId, SystemRulesRequest request) {
-        ensureAdminExists(currentAdminEmail);
+        Admin currentAdmin = findAdminByEmail(currentAdminEmail);
         validateRules(request);
 
         RegleSysteme regleSysteme = regleSystemeRepository.findById(rulesId)
@@ -66,12 +72,24 @@ public class SystemRulesServiceImpl implements SystemRulesService {
 
         systemRulesMapper.updateEntityFromRequest(request, regleSysteme);
 
+        if (regleSysteme.getCreatedByAdmin() == null) {
+            regleSysteme.setCreatedByAdmin(currentAdmin);
+        }
+
+        regleSysteme.setUpdatedByAdmin(currentAdmin);
+
         return systemRulesMapper.toResponse(regleSystemeRepository.save(regleSysteme));
     }
 
-    // Verifie que l administrateur initiateur existe toujours.
-    private void ensureAdminExists(String currentAdminEmail) {
-        adminRepository.findByEmail(normalizeEmail(currentAdminEmail))
+    // Retourne la configuration systeme la plus recente.
+    private RegleSysteme findCurrentRules() {
+        return regleSystemeRepository.findTopByOrderByDateMiseAJourDesc()
+                .orElseThrow(() -> new ResourceNotFoundException("Aucune regle systeme n est encore configuree"));
+    }
+
+    // Retourne l administrateur initiateur ou leve une erreur.
+    private Admin findAdminByEmail(String currentAdminEmail) {
+        return adminRepository.findByEmail(normalizeEmail(currentAdminEmail))
                 .orElseThrow(() -> new ResourceNotFoundException("Administrateur introuvable"));
     }
 

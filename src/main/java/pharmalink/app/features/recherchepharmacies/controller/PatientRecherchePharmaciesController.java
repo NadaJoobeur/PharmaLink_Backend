@@ -19,9 +19,9 @@ public class PatientRecherchePharmaciesController {
     private final RecherchePharmaciesService pharmacySearchService;
 
     @GetMapping("/search")
-// Searches pharmacies by radius, opening state and medication availability.
+    // Searches pharmacies by radius, opening state and medication availability.
     public ResponseEntity<List<RecherchePharmaciesResponse>> searchPharmacies(
-            @RequestParam(defaultValue = "5") Double radiusKm,
+            @RequestParam(required = false) Double radiusKm,
             @RequestParam(defaultValue = "false") Boolean onlyOpen,
             @RequestParam(required = false) List<String> medicationIds,
             @RequestParam Double patientLatitude,
@@ -38,5 +38,3 @@ public class PatientRecherchePharmaciesController {
         return ResponseEntity.ok(response);
     }
 }
-
-

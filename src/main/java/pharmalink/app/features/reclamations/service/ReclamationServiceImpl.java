@@ -1,7 +1,7 @@
 package pharmalink.app.features.reclamations.service;
 
-import java.util.List;
 import java.time.LocalDateTime;
+import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,13 +9,18 @@ import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.EmployePharmacie;
 import pharmalink.app.domain.comptes.model.PermissionAssistant;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.domain.notifications.model.NotificationUtilisateur;
 import pharmalink.app.domain.notifications.model.TypeNotification;
+import pharmalink.app.domain.notifications.model.TypeNotificationPharmacie;
 import pharmalink.app.domain.notifications.repository.NotificationUtilisateurRepository;
+import pharmalink.app.domain.pharmacies.model.Pharmacie;
+import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
+import pharmalink.app.features.notifications.service.NotificationPharmacieService;
 import pharmalink.app.domain.reclamations.model.Reclamation;
 import pharmalink.app.domain.reclamations.model.RoleSourceReclamation;
 import pharmalink.app.domain.reclamations.model.StatutReclamation;
@@ -32,11 +37,19 @@ import pharmalink.app.security.CurrentUserService;
 // Implements reclamation creation and listing workflows.
 public class ReclamationServiceImpl implements ReclamationService {
 
+    private static final List<RoleSourceReclamation> PHARMACY_SHARED_SOURCE_ROLES = List.of(
+            RoleSourceReclamation.PHARMACIEN,
+            RoleSourceReclamation.ASSISTANT
+    );
+
     private final ReclamationRepository reclamationRepository;
     private final ReclamationMapper reclamationMapper;
     private final CurrentUserService currentUserService;
     private final UtilisateurRepository utilisateurRepository;
     private final NotificationUtilisateurRepository notificationUtilisateurRepository;
+    private final PharmacieRepository pharmacieRepository;
+    private final ReclamationStreamPublisher reclamationStreamPublisher;
+    private final NotificationPharmacieService notificationPharmacieService;
 
     @Override
     @Transactional
@@ -44,24 +57,38 @@ public class ReclamationServiceImpl implements ReclamationService {
         Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
 
-        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
-
         Reclamation reclamation = reclamationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Réclamation introuvable : " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Reclamation introuvable : " + id));
 
-        if (!reclamation.getSenderEmail().equalsIgnoreCase(authenticatedEmail)) {
-            throw new UnauthorizedException("Accès refusé à la réclamation : " + id);
+        ReclamationResponse deletedSnapshot = reclamationMapper.toResponse(reclamation);
+        Pharmacie linkedPharmacy = shouldBroadcastToPharmacyStaff(reclamation) ? reclamation.getPharmacie() : null;
+
+        if (authenticatedUser.getRole() == Role.PATIENT) {
+            String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+
+            if (!reclamation.getSenderEmail().equalsIgnoreCase(authenticatedEmail)) {
+                throw new UnauthorizedException("Acces refuse a la reclamation : " + id);
+            }
+        } else if (authenticatedUser instanceof EmployePharmacie employePharmacie) {
+            if (!canStaffManageReclamation(employePharmacie, reclamation)) {
+                throw new UnauthorizedException("Acces refuse a la reclamation : " + id);
+            }
+        } else {
+            throw new UnauthorizedException("Current role is not allowed to delete reclamations.");
         }
 
-        notificationUtilisateurRepository.deleteByUtilisateurIdAndReservationIdAndType(
-                authenticatedUser.getId(),
-                reclamation.getId(),
-                TypeNotification.ALERT
-        );
+        deleteSenderStatusNotifications(reclamation);
 
         reclamationRepository.delete(reclamation);
-    }
 
+        if (linkedPharmacy != null) {
+            reclamationStreamPublisher.publishDeleted(
+                    linkedPharmacy,
+                    deletedSnapshot,
+                    resolveAuthenticatedSenderName(authenticatedUser)
+            );
+        }
+    }
 
     @Override
     @Transactional
@@ -86,31 +113,42 @@ public class ReclamationServiceImpl implements ReclamationService {
         }
 
         String customClaimType = normalizeCustomClaimType(claimType, request.getCustomClaimType());
+        Pharmacie linkedPharmacy = resolveLinkedPharmacy(authenticatedUser, request.getPharmacyName());
 
         Reclamation reclamation = new Reclamation();
         reclamation.setSourceRole(sourceRole);
-        reclamation.setSenderName(request.getSenderName().trim());
-        reclamation.setSenderEmail(senderEmail);
-        reclamation.setPharmacyName(normalizePharmacyName(request.getPharmacyName()));
+        reclamation.setSenderName(resolveAuthenticatedSenderName(authenticatedUser));
+        reclamation.setSenderEmail(authenticatedEmail);
+        reclamation.setPharmacie(linkedPharmacy);
+        reclamation.setPharmacyName(resolvePharmacyNameSnapshot(linkedPharmacy, request.getPharmacyName()));
         reclamation.setClaimType(claimType);
         reclamation.setCustomClaimType(customClaimType);
         reclamation.setMessage(message);
 
         Reclamation savedReclamation = reclamationRepository.save(reclamation);
-        return reclamationMapper.toResponse(savedReclamation);
+        ReclamationResponse response = reclamationMapper.toResponse(savedReclamation);
+
+        if (shouldBroadcastToPharmacyStaff(savedReclamation)) {
+            reclamationStreamPublisher.publishCreated(
+                    savedReclamation.getPharmacie(),
+                    response,
+                    response.getSenderName()
+            );
+        }
+
+        return response;
     }
 
     @Override
     @Transactional(readOnly = true)
-    // Returns reclamations for the authenticated sender email.
+    // Returns reclamations visible to the authenticated account.
     public List<ReclamationResponse> getCurrentUserReclamations() {
         Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
         requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
 
-        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+        List<Reclamation> visibleReclamations = resolveVisibleReclamations(authenticatedUser);
 
-        return reclamationRepository.findBySenderEmailIgnoreCaseOrderByCreatedAtDesc(authenticatedEmail)
-                .stream()
+        return visibleReclamations.stream()
                 .map(reclamationMapper::toResponse)
                 .toList();
     }
@@ -142,26 +180,33 @@ public class ReclamationServiceImpl implements ReclamationService {
         reclamation.setRespondedAt(LocalDateTime.now());
 
         Reclamation savedReclamation = reclamationRepository.save(reclamation);
+        ReclamationResponse mappedResponse = reclamationMapper.toResponse(savedReclamation);
+
         createStatusChangeNotification(savedReclamation);
-        return reclamationMapper.toResponse(savedReclamation);
+
+        if (shouldBroadcastToPharmacyStaff(savedReclamation)) {
+            createPharmacyResponseNotification(savedReclamation);
+            reclamationStreamPublisher.publishUpdated(
+                    savedReclamation.getPharmacie(),
+                    mappedResponse,
+                    "Administration"
+            );
+        }
+
+        return mappedResponse;
     }
 
     @Override
     @Transactional(readOnly = true)
-    // Returns one reclamation after verifying that it belongs to the authenticated sender.
+    // Returns one reclamation after verifying access against patient or pharmacy scope.
     public ReclamationResponse getById(Long id) {
-        String authenticatedEmail = currentUserService.getAuthenticatedEmail();
-        Reclamation reclamation = reclamationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Réclamation introuvable : " + id));
+        Utilisateur authenticatedUser = currentUserService.getAuthenticatedUser();
+        requireAssistantPermissionIfNeeded(authenticatedUser, PermissionAssistant.RECLAMATIONS);
 
-        if (!reclamation.getSenderEmail().equalsIgnoreCase(authenticatedEmail)) {
-            throw new UnauthorizedException("Accès refusé à la réclamation : " + id);
-        }
-
+        Reclamation reclamation = resolveVisibleReclamation(authenticatedUser, id);
         return reclamationMapper.toResponse(reclamation);
     }
 
-    // Requires the matching assistant permission before shared reclamation actions.
     private void requireAssistantPermissionIfNeeded(Utilisateur authenticatedUser, PermissionAssistant permission) {
         if (!(authenticatedUser instanceof Assistant assistant)) {
             return;
@@ -172,7 +217,6 @@ public class ReclamationServiceImpl implements ReclamationService {
         }
     }
 
-    // Resolves the persisted source role from the authenticated account and rejects mismatches.
     private RoleSourceReclamation resolveAuthenticatedSourceRole(Utilisateur authenticatedUser, String requestedSourceRole) {
         RoleSourceReclamation authenticatedSourceRole = switch (authenticatedUser.getRole()) {
             case PATIENT -> RoleSourceReclamation.PATIENT;
@@ -190,7 +234,77 @@ public class ReclamationServiceImpl implements ReclamationService {
         return authenticatedSourceRole;
     }
 
-    // Applies conditional validation for custom claim type field.
+    private String resolveAuthenticatedSenderName(Utilisateur authenticatedUser) {
+        String fullName = ((authenticatedUser.getPrenom() == null ? "" : authenticatedUser.getPrenom()) + " "
+                + (authenticatedUser.getNom() == null ? "" : authenticatedUser.getNom()))
+                .trim();
+
+        if (fullName.isBlank()) {
+            throw new BadRequestException("Authenticated user name is missing.");
+        }
+
+        return fullName;
+    }
+
+    private Pharmacie resolveLinkedPharmacy(Utilisateur authenticatedUser, String requestedPharmacyName) {
+        if (authenticatedUser instanceof EmployePharmacie employePharmacie) {
+            return employePharmacie.getPharmacie();
+        }
+
+        String normalizedPharmacyName = normalizePharmacyName(requestedPharmacyName);
+
+        if (normalizedPharmacyName == null) {
+            return null;
+        }
+
+        return pharmacieRepository.findFirstByNomIgnoreCase(normalizedPharmacyName)
+                .orElseThrow(() -> new BadRequestException("pharmacyName does not match any known pharmacy"));
+    }
+
+    private String resolvePharmacyNameSnapshot(Pharmacie linkedPharmacy, String requestedPharmacyName) {
+        if (linkedPharmacy != null) {
+            return linkedPharmacy.getNom();
+        }
+
+        return normalizePharmacyName(requestedPharmacyName);
+    }
+
+    private List<Reclamation> resolveVisibleReclamations(Utilisateur authenticatedUser) {
+        if (authenticatedUser.getRole() == Role.PATIENT) {
+            String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+            return reclamationRepository.findBySenderEmailIgnoreCaseOrderByCreatedAtDesc(authenticatedEmail);
+        }
+
+        if (authenticatedUser instanceof EmployePharmacie employePharmacie) {
+            return reclamationRepository.findByPharmacieIdAndSourceRoleInOrderByCreatedAtDesc(
+                    employePharmacie.getPharmacie().getId(),
+                    PHARMACY_SHARED_SOURCE_ROLES
+            );
+        }
+
+        throw new UnauthorizedException("Current role is not allowed to access reclamations.");
+    }
+
+    private Reclamation resolveVisibleReclamation(Utilisateur authenticatedUser, Long reclamationId) {
+        if (authenticatedUser.getRole() == Role.PATIENT) {
+            String authenticatedEmail = currentUserService.getAuthenticatedEmail();
+
+            return reclamationRepository.findByIdAndSenderEmailIgnoreCase(reclamationId, authenticatedEmail)
+                    .orElseThrow(() -> new UnauthorizedException("Acces refuse a la reclamation : " + reclamationId));
+        }
+
+        if (authenticatedUser instanceof EmployePharmacie employePharmacie) {
+            return reclamationRepository.findByIdAndPharmacieIdAndSourceRoleIn(
+                            reclamationId,
+                            employePharmacie.getPharmacie().getId(),
+                            PHARMACY_SHARED_SOURCE_ROLES
+                    )
+                    .orElseThrow(() -> new UnauthorizedException("Acces refuse a la reclamation : " + reclamationId));
+        }
+
+        throw new UnauthorizedException("Current role is not allowed to access reclamations.");
+    }
+
     private String normalizeCustomClaimType(TypeReclamation claimType, String customClaimType) {
         if (claimType != TypeReclamation.AUTRE) {
             return null;
@@ -208,7 +322,6 @@ public class ReclamationServiceImpl implements ReclamationService {
         return normalized;
     }
 
-    // Normalizes optional pharmacy name.
     private String normalizePharmacyName(String pharmacyName) {
         if (pharmacyName == null || pharmacyName.isBlank()) {
             return null;
@@ -217,7 +330,6 @@ public class ReclamationServiceImpl implements ReclamationService {
         return pharmacyName.trim();
     }
 
-    // Validates and normalizes admin response text.
     private String normalizeResponse(String response) {
         if (response == null || response.isBlank()) {
             throw new BadRequestException("response is required");
@@ -231,7 +343,6 @@ public class ReclamationServiceImpl implements ReclamationService {
         return normalized;
     }
 
-    // Emits one notification to reclamation sender when admin updates status.
     private void createStatusChangeNotification(Reclamation reclamation) {
         Utilisateur sender = utilisateurRepository
                 .findByEmailIgnoreCase(reclamation.getSenderEmail())
@@ -243,7 +354,6 @@ public class ReclamationServiceImpl implements ReclamationService {
 
         String statusLabel = toFrenchStatusLabel(reclamation.getStatus());
 
-        // Pour le type AUTRE, affiche le libellé personnalisé saisi par l'utilisateur.
         String claimTypeLabel = (reclamation.getClaimType() == TypeReclamation.AUTRE
                 && reclamation.getCustomClaimType() != null)
                 ? reclamation.getCustomClaimType()
@@ -252,44 +362,98 @@ public class ReclamationServiceImpl implements ReclamationService {
         NotificationUtilisateur notification = new NotificationUtilisateur();
         notification.setUtilisateur(sender);
         notification.setType(TypeNotification.ALERT);
-        notification.setTitle("Réclamation mise à jour");
+        notification.setTitle("Reclamation mise a jour");
         notification.setMessage(
-                "Votre réclamation #" + reclamation.getId()
-                + " (" + claimTypeLabel + ")"
-                + " est maintenant " + statusLabel + "."
+                "Votre reclamation #" + reclamation.getId()
+                        + " (" + claimTypeLabel + ")"
+                        + " est maintenant " + statusLabel + "."
         );
-        // reservationId réutilisé comme referenceId — permet au frontend de naviguer vers la réclamation.
         notification.setReservationId(reclamation.getId());
         notification.setRead(false);
 
         notificationUtilisateurRepository.save(notification);
     }
 
-    // Retourne un libellé court en français pour chaque type de réclamation.
+    private void deleteSenderStatusNotifications(Reclamation reclamation) {
+        utilisateurRepository.findByEmailIgnoreCase(reclamation.getSenderEmail())
+                .ifPresent(sender -> notificationUtilisateurRepository.deleteByUtilisateurIdAndReservationIdAndType(
+                        sender.getId(),
+                        reclamation.getId(),
+                        TypeNotification.ALERT
+                ));
+    }
+
+    private void createPharmacyResponseNotification(Reclamation reclamation) {
+        Pharmacie pharmacie = reclamation.getPharmacie();
+
+        if (pharmacie == null) {
+            return;
+        }
+
+        String claimTypeLabel = (reclamation.getClaimType() == TypeReclamation.AUTRE
+                && reclamation.getCustomClaimType() != null)
+                ? reclamation.getCustomClaimType()
+                : toFrenchClaimTypeLabel(reclamation.getClaimType());
+
+        String title = "Reponse admin recue";
+        String message = "La reclamation #" + reclamation.getId() + " a recu une reponse de l'administration.";
+        String details = "Expediteur : " + reclamation.getSenderName()
+                + "\nType : " + claimTypeLabel
+                + "\nStatut : " + toFrenchStatusLabel(reclamation.getStatus())
+                + (reclamation.getResponse() == null || reclamation.getResponse().isBlank()
+                ? ""
+                : "\nReponse : " + reclamation.getResponse());
+
+        notificationPharmacieService.creerNotification(
+                pharmacie,
+                TypeNotificationPharmacie.RECLAMATION,
+                title,
+                message,
+                details,
+                reclamation.getId()
+        );
+    }
+
+    private boolean shouldBroadcastToPharmacyStaff(Reclamation reclamation) {
+        return reclamation.getPharmacie() != null && isSharedWithPharmacyStaff(reclamation);
+    }
+
+    private boolean isSharedWithPharmacyStaff(Reclamation reclamation) {
+        return PHARMACY_SHARED_SOURCE_ROLES.contains(reclamation.getSourceRole());
+    }
+
+    private boolean canStaffManageReclamation(EmployePharmacie employePharmacie, Reclamation reclamation) {
+        Pharmacie reclamationPharmacy = reclamation.getPharmacie();
+
+        return reclamationPharmacy != null
+                && reclamationPharmacy.getId() != null
+                && reclamationPharmacy.getId().equals(employePharmacie.getPharmacie().getId())
+                && isSharedWithPharmacyStaff(reclamation);
+    }
+
     private String toFrenchClaimTypeLabel(TypeReclamation claimType) {
         return switch (claimType) {
-            case RESERVATION_SUIVI       -> "Réservation non mise à jour";
-            case MEDICAMENT_INDISPONIBLE -> "Médicament non trouvé";
-            case ORDONNANCE_VERIFICATION -> "Problème d'ordonnance";
+            case RESERVATION_SUIVI       -> "Reservation non mise a jour";
+            case MEDICAMENT_INDISPONIBLE -> "Medicament non trouve";
+            case ORDONNANCE_VERIFICATION -> "Probleme d'ordonnance";
             case RETARD_RETRAIT          -> "Retard de traitement";
             case FACTURATION             -> "Erreur de facturation";
             case COMPTE_PATIENT          -> "Blocage de compte patient";
-            case STOCK_SYNC              -> "Incohérence de stock";
-            case RESERVATION_QUEUE       -> "Flux des réservations";
-            case ASSISTANT_ACCESS        -> "Accès assistant bloqué";
+            case STOCK_SYNC              -> "Incoherence de stock";
+            case RESERVATION_QUEUE       -> "Flux des reservations";
+            case ASSISTANT_ACCESS        -> "Acces assistant bloque";
             case NOTIFICATION_BUG        -> "Notifications incorrectes";
-            case CATALOGUE_UPDATE        -> "Mise à jour catalogue";
+            case CATALOGUE_UPDATE        -> "Mise a jour catalogue";
             case COMPTE_PHARMACIE        -> "Compte pharmacie";
             case AUTRE                   -> "Autre";
         };
     }
 
-    // Retourne le libellé français du statut de réclamation affiché dans la notification.
     private String toFrenchStatusLabel(StatutReclamation status) {
         return switch (status) {
             case OPEN        -> "nouvelle";
             case IN_PROGRESS -> "en cours";
-            case RESOLVED    -> "traitée";
+            case RESOLVED    -> "traitee";
         };
     }
 }

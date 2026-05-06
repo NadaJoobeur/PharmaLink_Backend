@@ -18,6 +18,7 @@ import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
+import pharmalink.app.features.notifications.service.PatientNotificationWriter;
 import pharmalink.app.domain.notifications.model.NotificationPatient;
 import pharmalink.app.domain.notifications.model.TypeNotification;
 import pharmalink.app.domain.notifications.model.TypeNotificationPharmacie;
@@ -55,6 +56,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final CurrentUserService currentUserService;
     private final NotificationPatientRepository notificationRepository;
     private final NotificationPharmacieService notificationPharmacieService;
+    private final PatientNotificationWriter patientNotificationWriter;
 
     private static final EnumSet<TypeNotificationPharmacie> RESERVATION_NOTIFICATION_TYPES = EnumSet.of(
             TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
@@ -109,7 +111,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         Reservation reservationSauvegardee = reservationRepository.save(reservation);
 
-        creerNotificationPatient(
+        patientNotificationWriter.createReservationNotification(
                 patient,
                 reservationSauvegardee.getId(),
                 "Reservation creee",
@@ -183,7 +185,7 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setStatus(nouveauStatut);
         Reservation reservationMiseAJour = reservationRepository.save(reservation);
 
-        creerNotificationPatient(
+        patientNotificationWriter.createReservationNotification(
                 reservationMiseAJour.getPatient(),
                 reservationMiseAJour.getId(),
                 construireTitreNotification(nouveauStatut),
@@ -333,7 +335,7 @@ public class ReservationServiceImpl implements ReservationService {
 
         Reservation reservationExpiree = reservationRepository.save(reservation);
 
-        creerNotificationPatient(
+        patientNotificationWriter.createReservationNotification(
                 reservationExpiree.getPatient(),
                 reservationExpiree.getId(),
                 construireTitreNotification(StatutReservation.EXPIRED),
@@ -422,18 +424,6 @@ public class ReservationServiceImpl implements ReservationService {
             case CANCELLED -> "Votre reservation #" + id + " a ete annulee.";
             default -> "Le statut de votre reservation #" + id + " a ete mis a jour.";
         };
-    }
-
-    // Persiste une notification patient liee a un evenement reservation.
-    private void creerNotificationPatient(Patient patient, Long reservationId, String titre, String message) {
-        NotificationPatient notification = new NotificationPatient();
-        notification.setPatient(patient);
-        notification.setType(TypeNotification.RESERVATION);
-        notification.setTitle(titre);
-        notification.setMessage(message);
-        notification.setRead(false);
-        notification.setReservationId(reservationId);
-        notificationRepository.save(notification);
     }
 
     // Cree une notification pharmacie liee a la reservation.

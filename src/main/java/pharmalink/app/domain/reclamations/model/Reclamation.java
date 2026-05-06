@@ -4,9 +4,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -14,6 +17,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pharmalink.app.domain.pharmacies.model.Pharmacie;
 
 @Entity
 @Table(name = "reclamations")
@@ -37,7 +41,12 @@ public class Reclamation {
     @Column(nullable = false)
     private String senderEmail;
 
-    @Column(nullable=true)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "pharmacie_id")
+    private Pharmacie pharmacie;
+
+    // Snapshot du nom pharmacie pour l'affichage.
+    @Column(nullable = true)
     private String pharmacyName;
 
     @Enumerated(EnumType.STRING)
@@ -67,7 +76,6 @@ public class Reclamation {
     private LocalDateTime updatedAt;
 
     @PrePersist
-// Initializes timestamps before first persistence.
     private void prePersist() {
         LocalDateTime now = LocalDateTime.now();
         this.createdAt = now;
@@ -75,10 +83,7 @@ public class Reclamation {
     }
 
     @PreUpdate
-// Updates modification timestamp before each update.
     private void preUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
 }
-
-

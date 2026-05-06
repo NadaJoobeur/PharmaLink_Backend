@@ -38,7 +38,7 @@ public class PatientProfileServiceImpl implements PatientProfileService {
 
     @Override
     @Transactional
-    // Updates profile fields and optional password for the authenticated patient.
+    // Met à jour le profil patient connecté.
     public PatientProfileResponse updateProfile(UpdatePatientProfileRequest request) {
         Patient patient = currentUserService.getAuthenticatedPatient();
 
@@ -53,7 +53,7 @@ public class PatientProfileServiceImpl implements PatientProfileService {
         patient.setEmail(normalizedEmail);
         patient.setTelephone(request.getPhone().trim());
         patient.setBirthDate(parseBirthDate(request.getBirthDate()));
-        patient.setAddress(request.getAddress().trim());
+        patient.setAddress(composePatientAddress(request.getBuildingNumber(), request.getStreet()));
         patient.setCity(request.getCity().trim());
         patient.setPostalCode(request.getPostalCode().trim());
 
@@ -148,4 +148,21 @@ public class PatientProfileServiceImpl implements PatientProfileService {
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
+        // Concatène numéro bâtiment et rue.
+    private String composePatientAddress(String buildingNumber, String street) {
+        String normalizedBuildingNumber = trimToEmpty(buildingNumber);
+        String normalizedStreet = trimToEmpty(street);
+
+        if (normalizedBuildingNumber.isBlank()) {
+            return normalizedStreet;
+        }
+
+        return normalizedBuildingNumber + " " + normalizedStreet;
+    }
+
+    // Nettoie une chaîne nullable.
+    private String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
 }

@@ -25,4 +25,6 @@ public interface PharmacieRepository extends JpaRepository<Pharmacie, Long> {
     Optional<Pharmacie> findByOwnerEmail(String ownerEmail);
 
     Optional<Pharmacie> findByOwnerEmailIgnoreCase(String ownerEmail);
+
+    Optional<Pharmacie> findFirstByNomIgnoreCase(String nom);
 }

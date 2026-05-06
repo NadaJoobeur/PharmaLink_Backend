@@ -5,7 +5,7 @@ import lombok.Getter;
 
 @Getter
 @Builder
-// Represents the full patient profile payload returned by patient profile endpoints.
+// Transporte le profil patient vers le frontend.
 public class PatientProfileResponse {
 
     private String firstName;
@@ -13,6 +13,8 @@ public class PatientProfileResponse {
     private String email;
     private String phone;
     private String birthDate;
+    private String buildingNumber;
+    private String street;
     private String address;
     private String city;
     private String postalCode;

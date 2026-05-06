@@ -10,8 +10,12 @@ import pharmalink.app.features.auth.validation.PasswordRules;
 
 @Getter
 @Setter
-// Regroupe les informations necessaires a la creation d'un compte patient.
+// Transporte les données du register patient.
 public class PatientRegisterRequest {
+
+    private static final String POSTAL_CODE_REGEX = "\\d{4}";
+
+    private static final String BUILDING_NUMBER_REGEX = "^[0-9A-Za-z\\-/ ]*$";
 
     @NotBlank(message = "firstName is required")
     private String firstName;
@@ -32,6 +36,19 @@ public class PatientRegisterRequest {
 
     @NotBlank(message = "confirmPassword is required")
     private String confirmPassword;
+
+    @Pattern(regexp = BUILDING_NUMBER_REGEX, message = "buildingNumber contains invalid characters")
+    private String buildingNumber;
+
+    @NotBlank(message = "street is required")
+    private String street;
+
+    @NotBlank(message = "city is required")
+    private String city;
+
+    @NotBlank(message = "postalCode is required")
+    @Pattern(regexp = POSTAL_CODE_REGEX, message = "postalCode must contain exactly 4 digits")
+    private String postalCode;
 
     @NotNull(message = "latitude is required")
     private Double latitude;

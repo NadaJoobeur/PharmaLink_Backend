@@ -6,10 +6,13 @@ import pharmalink.app.features.systemRules.dto.SystemRulesResponse;
 // Definit les cas d usage de la gestion admin des regles systeme.
 public interface SystemRulesService {
 
-    // Retourne la configuration systeme courante.
+    // Retourne la configuration systeme courante cote admin.
     SystemRulesResponse getCurrentRules(String currentAdminEmail);
 
-    // Cree la configuration systeme initiale.
+    // Retourne la configuration systeme courante cote patient.
+    SystemRulesResponse getCurrentRulesForPatient();
+
+    // Cree la premiere configuration systeme.
     SystemRulesResponse createRules(String currentAdminEmail, SystemRulesRequest request);
 
     // Met a jour une configuration systeme existante.

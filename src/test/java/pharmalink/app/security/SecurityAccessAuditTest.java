@@ -53,6 +53,7 @@ import pharmalink.app.features.reservations.controller.ReservationController;
 import pharmalink.app.features.reservations.service.ReservationService;
 import pharmalink.app.features.stock.controller.StockController;
 import pharmalink.app.features.stock.service.StockService;
+import pharmalink.app.features.systemRules.controller.PatientSystemRulesController;
 import pharmalink.app.features.systemRules.controller.SystemRulesController;
 import pharmalink.app.features.systemRules.service.SystemRulesService;
 import pharmalink.app.shared.jwt.JwtUtil;
@@ -77,7 +78,8 @@ import pharmalink.app.shared.jwt.JwtUtil;
         ReclamationController.class,
         ReservationController.class,
         StockController.class,
-        SystemRulesController.class
+        SystemRulesController.class,
+        PatientSystemRulesController.class
 })
 @AutoConfigureMockMvc(addFilters = true)
 @Import({ SecurityConfig.class, JwtFilter.class })
@@ -172,6 +174,7 @@ class SecurityAccessAuditTest {
                 .content("{}")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/patient/profile")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/patient/pharmacies/search")));
+        assertRejectedWithoutToken(mockMvc.perform(get("/api/patient/system-rules")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/pharmacien/assistants")));
         assertRejectedWithoutToken(mockMvc.perform(get("/api/pharmacien/profile/pharmacy")));
         assertRejectedWithoutToken(mockMvc.perform(post("/api/pharmacien/onboarding/complete")

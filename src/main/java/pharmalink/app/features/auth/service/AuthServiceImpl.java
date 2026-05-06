@@ -128,6 +128,22 @@ public class AuthServiceImpl implements AuthService {
     public MessageResponse logout() {
         return new MessageResponse("Deconnexion effectuee avec succes.");
     }
+        // Concatène numéro bâtiment et rue.
+    private String composePatientAddress(String buildingNumber, String street) {
+        String normalizedBuildingNumber = trimToEmpty(buildingNumber);
+        String normalizedStreet = trimToEmpty(street);
+
+        if (normalizedBuildingNumber.isBlank()) {
+            return normalizedStreet;
+        }
+
+        return normalizedBuildingNumber + " " + normalizedStreet;
+    }
+
+    // Nettoie une chaîne nullable.
+    private String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
 
     // Prepare la premiere etape du login admin avec token temporaire et TOTP.
     private AuthResponse buildAdminStepOneResponse(String email) {
@@ -154,9 +170,9 @@ public class AuthServiceImpl implements AuthService {
                 .build();
     }
 
-    @Override
+        @Override
     @Transactional
-    // Cree un compte patient apres verification des mots de passe et de l'email.
+    // Crée un patient et compose son adresse finale.
     public MessageResponse registerPatient(PatientRegisterRequest request) {
         validateMatchingPasswords(
                 request.getPassword(),
@@ -179,6 +195,10 @@ public class AuthServiceImpl implements AuthService {
                 request.getLatitude(),
                 request.getLongitude()
         );
+
+        patient.setAddress(composePatientAddress(request.getBuildingNumber(), request.getStreet()));
+        patient.setCity(request.getCity().trim());
+        patient.setPostalCode(request.getPostalCode().trim());
 
         patientRepository.save(patient);
 
