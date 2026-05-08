@@ -132,7 +132,18 @@ public class GlobalExceptionHandler {
                 "timestamp", LocalDateTime.now(),
                 "status", HttpStatus.BAD_REQUEST.value(),
                 "error", "Runtime Error",
-                "message", ex.getMessage()
+                "message", ex.getMessage() != null ? ex.getMessage() : "Unexpected runtime error"
+        ));
+    }
+
+    @ExceptionHandler(Exception.class)
+    // Fallback pour les exceptions checked non interceptees (ex : IOException du broker SSE).
+    public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex) {
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                "error", "Internal Server Error",
+                "message", ex.getMessage() != null ? ex.getMessage() : "Unexpected error"
         ));
     }
 }

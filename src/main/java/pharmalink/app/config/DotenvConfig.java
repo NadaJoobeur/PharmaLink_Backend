@@ -15,7 +15,7 @@ public class DotenvConfig implements
     // Injecte les variables utiles au projet avant le demarrage du contexte.
     public void initialize(ConfigurableApplicationContext context) {
         Dotenv dotenv = Dotenv.configure()
-                .ignoreIfMissing()  // pas d'erreur si .env absent (prod)
+                .ignoreIfMissing()
                 .load();
         System.out.println("DotenvConfig execute");
 
@@ -41,12 +41,34 @@ public class DotenvConfig implements
                 Map.entry("FRONTEND_ACTIVATION_URL", dotenv.get("FRONTEND_ACTIVATION_URL", "")),
                 Map.entry("FRONTEND_ASSISTANT_ACTIVATION_URL", dotenv.get("FRONTEND_ASSISTANT_ACTIVATION_URL", "")),
                 Map.entry("APP_DEMO_SEED_ENABLED", dotenv.get("APP_DEMO_SEED_ENABLED", "false")),
-                Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get("APP_FRONTEND_VERIFY_URL", "http://localhost:8080/api/auth/verify-email")),
-                Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get("APP_FRONTEND_RESET_PASSWORD_URL", "http://localhost:4200/auth/reset-password")),
+                Map.entry("APP_FRONTEND_VERIFY_URL", dotenv.get(
+                        "APP_FRONTEND_VERIFY_URL",
+                        "http://localhost:8080/api/auth/verify-email"
+                )),
+                Map.entry("APP_FRONTEND_RESET_PASSWORD_URL", dotenv.get(
+                        "APP_FRONTEND_RESET_PASSWORD_URL",
+                        "http://localhost:4200/auth/reset-password"
+                )),
                 Map.entry("APP_MAIL_FROM", dotenv.get("APP_MAIL_FROM", "no-reply@pharmalink.local")),
-                Map.entry("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", dotenv.get("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", "1440")),
-                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get("APP_PASSWORD_RESET_EXPIRATION_MINUTES", "30")),
-                Map.entry("APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS", dotenv.get("APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS", "60000"))
+                Map.entry("APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES", dotenv.get(
+                        "APP_EMAIL_VERIFICATION_EXPIRATION_MINUTES",
+                        "1440"
+                )),
+                Map.entry("APP_PASSWORD_RESET_EXPIRATION_MINUTES", dotenv.get(
+                        "APP_PASSWORD_RESET_EXPIRATION_MINUTES",
+                        "30"
+                )),
+                Map.entry("APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS", dotenv.get(
+                        "APP_RESERVATIONS_EXPIRATION_FIXED_DELAY_MS",
+                        "60000"
+                )),
+                Map.entry("APP_PUSH_ENABLED", dotenv.get("APP_PUSH_ENABLED", "false")),
+                Map.entry("APP_PUSH_VAPID_PUBLIC_KEY", dotenv.get("APP_PUSH_VAPID_PUBLIC_KEY", "")),
+                Map.entry("APP_PUSH_VAPID_PRIVATE_KEY", dotenv.get("APP_PUSH_VAPID_PRIVATE_KEY", "")),
+                Map.entry("APP_PUSH_VAPID_SUBJECT", dotenv.get(
+                        "APP_PUSH_VAPID_SUBJECT",
+                        "mailto:no-reply@pharmalink.local"
+                ))
         );
 
         context.getEnvironment()

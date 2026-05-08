@@ -111,13 +111,8 @@ public class ReservationServiceImpl implements ReservationService {
 
         Reservation reservationSauvegardee = reservationRepository.save(reservation);
 
-        patientNotificationWriter.createReservationNotification(
-                patient,
-                reservationSauvegardee.getId(),
-                "Reservation creee",
-                "Votre reservation #" + reservationSauvegardee.getId() + " est en attente de confirmation."
-        );
-
+        // Le patient vient de créer la réservation lui-même : pas de push vers lui.
+        // Seule la pharmacie doit être alertée.
         notifierPharmacie(
                 reservationSauvegardee,
                 TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
@@ -185,12 +180,16 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setStatus(nouveauStatut);
         Reservation reservationMiseAJour = reservationRepository.save(reservation);
 
-        patientNotificationWriter.createReservationNotification(
-                reservationMiseAJour.getPatient(),
-                reservationMiseAJour.getId(),
-                construireTitreNotification(nouveauStatut),
-                construireMessageNotification(reservationMiseAJour, nouveauStatut)
-        );
+        // Notifier le patient uniquement si c'est la pharmacie ou le système qui agit.
+        // Si c'est le patient lui-même (ex : annulation), il n'a pas besoin d'un push pour sa propre action.
+        if (utilisateurConnecte.getRole() != Role.PATIENT) {
+            patientNotificationWriter.createReservationNotification(
+                    reservationMiseAJour.getPatient(),
+                    reservationMiseAJour.getId(),
+                    construireTitreNotification(nouveauStatut),
+                    construireMessageNotification(reservationMiseAJour, nouveauStatut)
+            );
+        }
 
         if (nouveauStatut == StatutReservation.CANCELLED
                 && utilisateurConnecte.getRole() == Role.PATIENT) {
