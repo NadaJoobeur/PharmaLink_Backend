@@ -72,6 +72,9 @@ public class AdminUsersMapper {
                 .statutAssistant(extractAssistantStatus(utilisateur))
                 .dateDernierEnvoiInvitation(extractLastInvitationDate(utilisateur))
                 .dateActivation(extractActivationDate(utilisateur))
+                .roleOriginel(utilisateur.getRoleOriginel())
+                .dateFinRoleTemporaire(utilisateur.getDateFinRoleTemporaire())
+                .roleTemporaireActif(Boolean.TRUE.equals(utilisateur.getRoleTemporaireActif()))
                 .build();
     }
 

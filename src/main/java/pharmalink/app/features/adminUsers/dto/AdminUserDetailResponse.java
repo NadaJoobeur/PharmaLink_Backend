@@ -42,4 +42,15 @@ public class AdminUserDetailResponse {
     private StatutAssistant statutAssistant;
     private LocalDateTime dateDernierEnvoiInvitation;
     private LocalDateTime dateActivation;
+
+    // ── Role temporaire ───────────────────────────────────────────────────────
+    // Role d origine avant le changement temporaire (null si role definitif).
+    private Role roleOriginel;
+
+    // Date d expiration du role temporaire (null si role definitif).
+    private LocalDateTime dateFinRoleTemporaire;
+
+    // Vrai si l utilisateur est actuellement sous un role temporaire.
+    private Boolean roleTemporaireActif;
+    // ─────────────────────────────────────────────────────────────────────────
 }

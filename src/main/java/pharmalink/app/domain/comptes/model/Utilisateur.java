@@ -53,6 +53,25 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private Role role;
 
+    // ── Gestion du changement de role temporaire ──────────────────────────────
+    // Role d origine avant un changement temporaire (null si role definitif).
+    @Enumerated(EnumType.STRING)
+    @Column(name = "role_originel", nullable = true)
+    private Role roleOriginel;
+
+    // Date a laquelle le role temporaire expire et le role originel est restaure.
+    @Column(name = "date_fin_role_temporaire", nullable = true)
+    private LocalDateTime dateFinRoleTemporaire;
+
+    // Indique si l utilisateur est actuellement sous un role temporaire.
+    @Column(name = "role_temporaire_actif", nullable = false)
+    private Boolean roleTemporaireActif = Boolean.FALSE;
+
+    // Memorise l id de la pharmacie d origine quand un employe change de role temporairement.
+    @Column(name = "pharmacie_original_id", nullable = true)
+    private Long pharmacieOriginalId;
+    // ─────────────────────────────────────────────────────────────────────────
+
     @Column(nullable = false)
     private Boolean createdByAdmin;
 

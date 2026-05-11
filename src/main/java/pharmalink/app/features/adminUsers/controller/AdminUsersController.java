@@ -19,8 +19,11 @@ import pharmalink.app.features.adminUsers.dto.AdminUsersListResponse;
 import pharmalink.app.features.adminUsers.dto.CreateManagedAssistantRequest;
 import pharmalink.app.features.adminUsers.dto.CreateManagedPharmacienWithNewPharmacyRequest;
 import pharmalink.app.features.adminUsers.dto.CreateManagedUserRequest;
+import pharmalink.app.features.adminUsers.dto.RoleChangeRequest;
+import pharmalink.app.features.adminUsers.dto.RoleChangeResponse;
 import pharmalink.app.features.adminUsers.dto.UpdateAdminUserRequest;
 import pharmalink.app.features.adminUsers.service.AdminUsersService;
+import pharmalink.app.features.adminUsers.service.RoleChangeService;
 import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.myProfile.service.ProfilePhotoContent;
 
@@ -34,6 +37,7 @@ import java.util.List;
 public class AdminUsersController {
 
     private final AdminUsersService adminUsersService;
+    private final RoleChangeService roleChangeService;
 
     @GetMapping
     public ResponseEntity<AdminUsersListResponse> getUsers(
@@ -93,6 +97,18 @@ public class AdminUsersController {
     ) {
         return ResponseEntity.ok(
                 adminUsersService.updateUser(authentication.getName(), id, request)
+        );
+    }
+
+    @PatchMapping("/{id}/role")
+    // Applique un changement de role definitif ou temporaire a un utilisateur.
+    public ResponseEntity<RoleChangeResponse> changeUserRole(
+            @PathVariable Long id,
+            @Valid @RequestBody RoleChangeRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                roleChangeService.changeRole(authentication.getName(), id, request)
         );
     }
 

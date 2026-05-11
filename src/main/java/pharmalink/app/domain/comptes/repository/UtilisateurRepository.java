@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import pharmalink.app.domain.comptes.model.Utilisateur;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,4 +39,7 @@ public interface UtilisateurRepository extends JpaRepository<Utilisateur, Long> 
 
     // Verifie si un autre utilisateur possede deja cet email.
     boolean existsByEmailAndIdNot(String email, Long id);
+
+    // Retourne les utilisateurs dont le role temporaire a expire, utilise par le scheduler de revocation.
+    List<Utilisateur> findAllByRoleTemporaireActifTrueAndDateFinRoleTemporaireIsLessThanEqual(LocalDateTime dateActuelle);
 }
