@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 
 @Entity
@@ -40,6 +41,10 @@ public class Reclamation {
 
     @Column(nullable = false)
     private String senderEmail;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sender_user_id")
+    private Utilisateur senderUser;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "pharmacie_id")

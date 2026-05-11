@@ -10,6 +10,7 @@ import lombok.Getter;
 public class ReclamationResponse {
 
     private Long id;
+    private Long senderUserId;
     private String sourceRole;
     private String senderName;
     private String senderEmail;
@@ -22,5 +23,3 @@ public class ReclamationResponse {
     private LocalDateTime respondedAt;
     private LocalDateTime createdAt;
 }
-
-

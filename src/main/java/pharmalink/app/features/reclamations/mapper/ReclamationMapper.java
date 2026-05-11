@@ -8,10 +8,11 @@ import pharmalink.app.features.reclamations.dto.ReclamationResponse;
 // Maps reclamation entities into API response DTOs.
 public class ReclamationMapper {
 
-// Converts one persisted reclamation into response payload.
+    // Converts one persisted reclamation into response payload.
     public ReclamationResponse toResponse(Reclamation reclamation) {
         return ReclamationResponse.builder()
                 .id(reclamation.getId())
+                .senderUserId(reclamation.getSenderUser() != null ? reclamation.getSenderUser().getId() : null)
                 .sourceRole(reclamation.getSourceRole().toApiValue())
                 .senderName(reclamation.getSenderName())
                 .senderEmail(reclamation.getSenderEmail())
@@ -26,5 +27,3 @@ public class ReclamationMapper {
                 .build();
     }
 }
-
-
