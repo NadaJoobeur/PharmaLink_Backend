@@ -5,6 +5,8 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.common.exception.UnauthorizedException;
@@ -24,6 +26,9 @@ import pharmalink.app.domain.reclamations.model.RoleSourceReclamation;
 import pharmalink.app.domain.reclamations.model.StatutReclamation;
 import pharmalink.app.domain.reclamations.model.TypeReclamation;
 import pharmalink.app.domain.reclamations.repository.ReclamationRepository;
+import pharmalink.app.features.notifications.dto.NotificationResponse;
+import pharmalink.app.features.notifications.mapper.NotificationMapper;
+import pharmalink.app.features.notifications.service.AsyncPushSender;
 import pharmalink.app.features.reclamations.dto.CreerReclamationRequest;
 import pharmalink.app.features.reclamations.dto.ReclamationResponse;
 import pharmalink.app.features.reclamations.dto.TraiterReclamationRequest;
@@ -42,6 +47,9 @@ public class ReclamationServiceImpl implements ReclamationService {
     private final NotificationUtilisateurRepository notificationUtilisateurRepository;
     private final PharmacieRepository pharmacieRepository;
     private final ReclamationStreamPublisher reclamationStreamPublisher;
+    // Utilisé pour envoyer la push async après commit — évite tout blocage du thread HTTP.
+    private final AsyncPushSender asyncPushSender;
+    private final NotificationMapper notificationMapper;
 
     @Override
     @Transactional
@@ -161,7 +169,8 @@ public class ReclamationServiceImpl implements ReclamationService {
 
         ReclamationResponse mappedResponse = reclamationMapper.toResponse(savedReclamation);
 
-        createStatusChangeNotification(savedReclamation, owner);
+        NotificationUtilisateur statusNotification = createStatusChangeNotification(savedReclamation, owner);
+        scheduleReclamationPushAfterCommit(statusNotification, owner != null ? owner.getId() : null);
 
         if (shouldPublishStaffReclamationEvent(savedReclamation) && owner != null && owner.getId() != null) {
             reclamationStreamPublisher.publishUpdated(
@@ -339,31 +348,32 @@ public class ReclamationServiceImpl implements ReclamationService {
         return normalized;
     }
 
-    private void createStatusChangeNotification(Reclamation reclamation, Utilisateur owner) {
-        if (owner == null) {
-            return;
-        }
-
-        String statusLabel = toFrenchStatusLabel(reclamation.getStatus());
-        String claimTypeLabel = (reclamation.getClaimType() == TypeReclamation.AUTRE
-                && reclamation.getCustomClaimType() != null)
-                ? reclamation.getCustomClaimType()
-                : toFrenchClaimTypeLabel(reclamation.getClaimType());
-
-        NotificationUtilisateur notification = new NotificationUtilisateur();
-        notification.setUtilisateur(owner);
-        notification.setType(TypeNotification.ALERT);
-        notification.setTitle("Reponse admin recue");
-        notification.setMessage(
-                "La reclamation #" + reclamation.getId()
-                        + " (" + claimTypeLabel + ")"
-                        + " est maintenant " + statusLabel + "."
-        );
-        notification.setReservationId(reclamation.getId());
-        notification.setRead(false);
-
-        notificationUtilisateurRepository.save(notification);
+    // Crée et persiste la notification de changement de statut — retourne l'entité sauvegardée.
+   private NotificationUtilisateur createStatusChangeNotification(Reclamation reclamation, Utilisateur owner) {
+    if (owner == null) {
+        return null;
     }
+
+    String statusLabel = toFrenchStatusLabel(reclamation.getStatus());
+    String claimTypeLabel = (reclamation.getClaimType() == TypeReclamation.AUTRE
+            && reclamation.getCustomClaimType() != null)
+            ? reclamation.getCustomClaimType()
+            : toFrenchClaimTypeLabel(reclamation.getClaimType());
+
+    NotificationUtilisateur notification = new NotificationUtilisateur();
+    notification.setUtilisateur(owner);
+    notification.setType(TypeNotification.ALERT);
+    notification.setTitle("Réponse admin reçue");
+    notification.setMessage(
+            "La réclamation #" + reclamation.getId()
+                    + " (" + claimTypeLabel + ")"
+                    + " est maintenant " + statusLabel + "."
+    );
+    notification.setReservationId(reclamation.getId());
+    notification.setRead(false);
+
+    return notificationUtilisateurRepository.save(notification);
+}
 
     private void deleteSenderStatusNotifications(Reclamation reclamation) {
         Utilisateur owner = resolveReclamationOwner(reclamation);
@@ -384,28 +394,49 @@ public class ReclamationServiceImpl implements ReclamationService {
     }
 
     private String toFrenchClaimTypeLabel(TypeReclamation claimType) {
-        return switch (claimType) {
-            case RESERVATION_SUIVI       -> "Reservation non mise a jour";
-            case MEDICAMENT_INDISPONIBLE -> "Medicament non trouve";
-            case ORDONNANCE_VERIFICATION -> "Probleme d'ordonnance";
-            case RETARD_RETRAIT          -> "Retard de traitement";
-            case FACTURATION             -> "Erreur de facturation";
-            case COMPTE_PATIENT          -> "Blocage de compte patient";
-            case STOCK_SYNC              -> "Incoherence de stock";
-            case RESERVATION_QUEUE       -> "Flux des reservations";
-            case ASSISTANT_ACCESS        -> "Acces assistant bloque";
-            case NOTIFICATION_BUG        -> "Notifications incorrectes";
-            case CATALOGUE_UPDATE        -> "Mise a jour catalogue";
-            case COMPTE_PHARMACIE        -> "Compte pharmacie";
-            case AUTRE                   -> "Autre";
-        };
+    return switch (claimType) {
+        case RESERVATION_SUIVI       -> "Réservation non mise à jour";
+        case MEDICAMENT_INDISPONIBLE -> "Médicament non trouvé";
+        case ORDONNANCE_VERIFICATION -> "Problème d'ordonnance";
+        case RETARD_RETRAIT          -> "Retard de traitement";
+        case FACTURATION             -> "Erreur de facturation";
+        case COMPTE_PATIENT          -> "Blocage de compte patient";
+        case STOCK_SYNC              -> "Incohérence de stock";
+        case RESERVATION_QUEUE       -> "Flux des réservations";
+        case ASSISTANT_ACCESS        -> "Accès assistant bloqué";
+        case NOTIFICATION_BUG        -> "Notifications incorrectes";
+        case CATALOGUE_UPDATE        -> "Mise à jour catalogue";
+        case COMPTE_PHARMACIE        -> "Compte pharmacie";
+        case AUTRE                   -> "Autre";
+    };
+}
+
+    // Planifie l'envoi push au owner après commit — évite de pousser si la transaction échoue.
+    private void scheduleReclamationPushAfterCommit(NotificationUtilisateur savedNotification, Long ownerId) {
+        if (savedNotification == null || ownerId == null) {
+            return;
+        }
+
+        NotificationResponse pushPayload = notificationMapper.toResponse(savedNotification);
+
+        if (TransactionSynchronizationManager.isActualTransactionActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    asyncPushSender.sendUserPushAsync(ownerId, pushPayload);
+                }
+            });
+            return;
+        }
+
+        asyncPushSender.sendUserPushAsync(ownerId, pushPayload);
     }
 
     private String toFrenchStatusLabel(StatutReclamation status) {
         return switch (status) {
             case OPEN        -> "nouvelle";
             case IN_PROGRESS -> "en cours";
-            case RESOLVED    -> "traitee";
+            case RESOLVED    -> "traitée";
         };
     }
 }

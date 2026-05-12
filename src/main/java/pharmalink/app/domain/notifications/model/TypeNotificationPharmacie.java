@@ -8,7 +8,7 @@ public enum TypeNotificationPharmacie {
     RESERVATION_CONFIRMEE(NotificationCategory.RESERVATION, true),
     RESERVATION_EXPIREE(NotificationCategory.RESERVATION, true),
     RESERVATION_ANNULEE(NotificationCategory.RESERVATION, true),
-    RECLAMATION(NotificationCategory.RECLAMATION, false);
+    RECLAMATION(NotificationCategory.RECLAMATION, true);
 
     private final NotificationCategory category;
     private final boolean pushEligible;

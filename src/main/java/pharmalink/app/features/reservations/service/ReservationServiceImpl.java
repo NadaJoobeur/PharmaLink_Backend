@@ -116,8 +116,8 @@ public class ReservationServiceImpl implements ReservationService {
         notifierPharmacie(
                 reservationSauvegardee,
                 TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
-                "Nouvelle reservation",
-                "La reservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
+                "Nouvelle réservation",
+                "La réservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
         );
 
         return reservationMapper.toResponse(reservationSauvegardee);
@@ -196,8 +196,8 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_ANNULEE,
-                    "Reservation annulee",
-                    "La reservation #" + reservationMiseAJour.getId() + " a ete annulee par le patient."
+                    "Réservation annulée",
+                    "La réservation #" + reservationMiseAJour.getId() + " a été annulée par le patient."
             );
         }
 
@@ -205,11 +205,10 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_EXPIREE,
-                    "Reservation expiree",
-                    "La reservation #" + reservationMiseAJour.getId() + " a expire sans recuperation."
+                    "Réservation expirée",
+                    "La réservation #" + reservationMiseAJour.getId() + " a expiré sans récupération."
             );
         }
-
         return reservationMapper.toResponse(reservationMiseAJour);
     }
 
@@ -399,12 +398,12 @@ public class ReservationServiceImpl implements ReservationService {
     // Retourne un titre patient lisible selon le statut.
     private String construireTitreNotification(StatutReservation statut) {
         return switch (statut) {
-            case CONFIRMED -> "Reservation confirmee";
-            case REFUSED   -> "Reservation refusee";
-            case RETRIEVED -> "Medicaments recuperes";
-            case EXPIRED   -> "Reservation expiree";
-            case CANCELLED -> "Reservation annulee";
-            default        -> "Statut de reservation mis a jour";
+            case CONFIRMED -> "Réservation confirmée";
+            case REFUSED   -> "Réservation refusée";
+            case RETRIEVED -> "Médicaments récupérés";
+            case EXPIRED   -> "Réservation expirée";
+            case CANCELLED -> "Réservation annulée";
+            default        -> "Statut de réservation mis à jour";
         };
     }
 
@@ -412,16 +411,16 @@ public class ReservationServiceImpl implements ReservationService {
     private String construireMessageNotification(Reservation reservation, StatutReservation statut) {
         Long id = reservation.getId();
         return switch (statut) {
-            case CONFIRMED -> "Votre reservation #" + id + " a ete confirmee par la pharmacie.";
+            case CONFIRMED -> "Votre réservation #" + id + " a été confirmée par la pharmacie.";
             case REFUSED -> {
                 String motif = reservation.getRefusalReason();
-                String base = "Votre reservation #" + id + " a ete refusee par la pharmacie.";
+                String base = "Votre réservation #" + id + " a été refusée par la pharmacie.";
                 yield (motif != null && !motif.isBlank()) ? base + " Motif : " + motif : base;
             }
-            case RETRIEVED -> "Vous avez recupere vos medicaments pour la reservation #" + id + ".";
-            case EXPIRED -> "Votre reservation #" + id + " a expire.";
-            case CANCELLED -> "Votre reservation #" + id + " a ete annulee.";
-            default -> "Le statut de votre reservation #" + id + " a ete mis a jour.";
+            case RETRIEVED -> "Vous avez récupéré vos médicaments pour la réservation #" + id + ".";
+            case EXPIRED -> "Votre réservation #" + id + " a expiré.";
+            case CANCELLED -> "Votre réservation #" + id + " a été annulée.";
+            default -> "Le statut de votre réservation #" + id + " a été mis à jour.";
         };
     }
 

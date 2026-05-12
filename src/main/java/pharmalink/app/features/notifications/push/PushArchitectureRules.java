@@ -12,7 +12,7 @@ public final class PushArchitectureRules {
     public static final boolean SSE_USED_FOR_IN_APP_UPDATES = true;
     public static final boolean WEB_PUSH_USED_FOR_OUT_OF_APP_NOTIFICATIONS = true;
     public static final boolean PUSH_TRIGGERED_ONLY_BY_BUSINESS_NOTIFICATIONS = true;
-    public static final boolean RECLAMATION_PUSH_DISABLED = true;
+    public static final boolean RECLAMATION_PUSH_DISABLED = false;
 
     private static final Set<Role> SUPPORTED_ROLES = Collections.unmodifiableSet(
             EnumSet.of(Role.PATIENT, Role.PHARMACIEN, Role.ASSISTANT)
@@ -26,8 +26,8 @@ public final class PushArchitectureRules {
         return role != null && SUPPORTED_ROLES.contains(role);
     }
 
-    // Exclut explicitement les notifications reclamation du push.
+    // Toutes les notifications pharmacie sont désormais éligibles au push.
     public static boolean isPushExcludedForPharmacyNotification(TypeNotificationPharmacie type) {
-        return type == TypeNotificationPharmacie.RECLAMATION;
+        return false;
     }
 }

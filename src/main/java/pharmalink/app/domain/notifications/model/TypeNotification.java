@@ -4,7 +4,7 @@ package pharmalink.app.domain.notifications.model;
 public enum TypeNotification {
     INFO(null, false),
     RESERVATION(NotificationCategory.RESERVATION, true),
-    ALERT(NotificationCategory.RECLAMATION, false);
+    ALERT(NotificationCategory.RECLAMATION, true);
 
     private final NotificationCategory category;
     private final boolean pushEligible;

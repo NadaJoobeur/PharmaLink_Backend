@@ -36,8 +36,6 @@ import pharmalink.app.features.notifications.dto.PushNotificationPayload;
 @Slf4j
 public class PushNotificationDispatcherImpl implements PushNotificationDispatcher {
 
-    private static final String RECLAMATION_CATEGORY = "RECLAMATION";
-
     private final PushSubscriptionRepository pushSubscriptionRepository;
     private final PushNotificationPayloadFactory pushNotificationPayloadFactory;
     private final PharmacienRepository pharmacienRepository;
@@ -130,17 +128,40 @@ public class PushNotificationDispatcherImpl implements PushNotificationDispatche
         return successCount;
     }
 
+    @Override
+    // Sends one eligible notification to a specific user, routing the payload by role.
+    // Note: no @Transactional — same reason as dispatchPatientNotification above.
+    public int dispatchUserNotification(Utilisateur utilisateur, NotificationResponse notification) {
+        if (!canDispatch(notification) || !isEligibleRecipient(utilisateur)) {
+            return 0;
+        }
+
+        List<PushSubscription> subscriptions = pushSubscriptionRepository
+                .findByUtilisateurIdAndEnabledTrueOrderByLastSeenAtDescCreatedAtDesc(utilisateur.getId());
+
+        if (subscriptions.isEmpty()) {
+            return 0;
+        }
+
+        Role role = utilisateur.getRole();
+        PushNotificationPayload payload;
+
+        if (role == Role.PATIENT) {
+            payload = pushNotificationPayloadFactory.buildForPatient(notification);
+        } else if (role == Role.PHARMACIEN || role == Role.ASSISTANT) {
+            payload = pushNotificationPayloadFactory.buildForPharmacyStaff(notification, role);
+        } else {
+            return 0;
+        }
+
+        return dispatchToSubscriptions(subscriptions, payload);
+    }
+
     // Checks whether the notification is eligible for Web Push dispatch.
     private boolean canDispatch(NotificationResponse notification) {
         return pushService != null
                 && notification != null
-                && Boolean.TRUE.equals(notification.getPushEligible())
-                && !isReclamationNotification(notification);
-    }
-
-    // Explicitly excludes reclamation notifications from browser push.
-    private boolean isReclamationNotification(NotificationResponse notification) {
-        return RECLAMATION_CATEGORY.equalsIgnoreCase(notification.getCategory());
+                && Boolean.TRUE.equals(notification.getPushEligible());
     }
 
     // Filters recipients to active supported roles only.

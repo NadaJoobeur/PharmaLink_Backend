@@ -18,18 +18,19 @@ import pharmalink.app.features.notifications.mapper.NotificationMapper;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-// Cree, persiste et diffuse les notifications patient.
+// Crée, persiste et diffuse les notifications patient.
 public class PatientNotificationWriterImpl implements PatientNotificationWriter {
 
     private final NotificationPatientRepository repository;
     private final NotificationMapper notificationMapper;
     private final NotificationStreamBroker notificationStreamBroker;
     private final NotificationStreamAudienceResolver audienceResolver;
-    private final PushNotificationDispatcher pushNotificationDispatcher;
+    // Bean dédié à l'envoi async — @Async ne fonctionne que via un bean externe.
+    private final AsyncPushSender asyncPushSender;
 
     @Override
     @Transactional
-    // Cree une notification patient de reservation et la pousse en SSE.
+    // Crée une notification patient de réservation et la pousse en SSE.
     public NotificationResponse createReservationNotification(
             Patient patient,
             Long reservationId,
@@ -60,44 +61,30 @@ public class PatientNotificationWriterImpl implements PatientNotificationWriter 
                             .build()
             );
         } catch (Exception sseException) {
-            // Un emitter SSE fermé ou expiré ne doit jamais interrompre la sauvegarde métier.
             log.warn(
                     "SSE publish failed for patientId={} notificationId={} — skipped.",
                     patient.getId(), savedNotification.getId(), sseException
             );
         }
 
-        dispatchPushAfterCommit(patient, response);
+        schedulePushAfterCommit(patient, response);
 
         return response;
     }
 
-    // Defers patient push dispatch until the transaction is committed.
-    private void dispatchPushAfterCommit(Patient patient, NotificationResponse notification) {
+    // Enregistre un hook afterCommit qui délègue l'envoi push à un thread async.
+    // afterCommit s'exécute sur le thread HTTP — on sort immédiatement grâce à @Async.
+    private void schedulePushAfterCommit(Patient patient, NotificationResponse notification) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    safeDispatchPatientPush(patient, notification);
+                    asyncPushSender.sendPatientPushAsync(patient, notification);
                 }
             });
             return;
         }
 
-        safeDispatchPatientPush(patient, notification);
-    }
-
-    // Ensures a push failure never breaks the business action.
-    private void safeDispatchPatientPush(Patient patient, NotificationResponse notification) {
-        try {
-            pushNotificationDispatcher.dispatchPatientNotification(patient, notification);
-        } catch (RuntimeException exception) {
-            log.error(
-                    "Patient push dispatch failed after commit for patientId={} notificationId={}.",
-                    patient != null ? patient.getId() : null,
-                    notification != null ? notification.getId() : null,
-                    exception
-            );
-        }
+        asyncPushSender.sendPatientPushAsync(patient, notification);
     }
 }

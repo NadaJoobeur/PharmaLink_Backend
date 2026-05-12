@@ -18,18 +18,19 @@ import pharmalink.app.features.notifications.mapper.NotificationMapper;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-// Creates, persists and broadcasts pharmacy notifications.
+// Crée, persiste et diffuse les notifications pharmacie.
 public class NotificationPharmacieServiceImpl implements NotificationPharmacieService {
 
     private final NotificationPharmacieRepository repository;
     private final NotificationMapper notificationMapper;
     private final NotificationStreamBroker notificationStreamBroker;
     private final NotificationStreamAudienceResolver audienceResolver;
-    private final PushNotificationDispatcher pushNotificationDispatcher;
+    // Bean dédié à l'envoi async — @Async ne fonctionne que via un bean externe.
+    private final AsyncPushSender asyncPushSender;
 
     @Override
     @Transactional
-    // Creates a notification without detail.
+    // Crée une notification sans détail.
     public void creerNotification(
             Pharmacie pharmacie,
             TypeNotificationPharmacie type,
@@ -41,7 +42,7 @@ public class NotificationPharmacieServiceImpl implements NotificationPharmacieSe
 
     @Override
     @Transactional
-    // Creates a notification and pushes it on the pharmacy SSE channel.
+    // Crée une notification et la pousse sur le canal SSE de la pharmacie.
     public void creerNotification(
             Pharmacie pharmacie,
             TypeNotificationPharmacie type,
@@ -75,49 +76,28 @@ public class NotificationPharmacieServiceImpl implements NotificationPharmacieSe
                             .build()
             );
         } catch (Exception sseException) {
-            // Un emitter SSE fermé ou expiré ne doit jamais interrompre la sauvegarde métier.
             log.warn(
                     "SSE publish failed for pharmacieId={} notificationId={} — skipped.",
                     pharmacie.getId(), savedNotification.getId(), sseException
             );
         }
 
-        if (shouldDispatchPush(type)) {
-            dispatchPushAfterCommit(pharmacie, response);
-        }
+        schedulePushAfterCommit(pharmacie, response);
     }
 
-    // Excludes reclamation notifications from browser push dispatch.
-    private boolean shouldDispatchPush(TypeNotificationPharmacie type) {
-        return type != TypeNotificationPharmacie.RECLAMATION;
-    }
-
-    // Defers pharmacy push dispatch until the transaction is committed.
-    private void dispatchPushAfterCommit(Pharmacie pharmacie, NotificationResponse notification) {
+    // Enregistre un hook afterCommit qui délègue l'envoi push à un thread async.
+    // afterCommit s'exécute sur le thread HTTP — on sort immédiatement grâce à @Async.
+    private void schedulePushAfterCommit(Pharmacie pharmacie, NotificationResponse notification) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
-                    safeDispatchPharmacyPush(pharmacie, notification);
+                    asyncPushSender.sendPharmacyPushAsync(pharmacie, notification);
                 }
             });
             return;
         }
 
-        safeDispatchPharmacyPush(pharmacie, notification);
-    }
-
-    // Ensures a push failure never breaks the business action.
-    private void safeDispatchPharmacyPush(Pharmacie pharmacie, NotificationResponse notification) {
-        try {
-            pushNotificationDispatcher.dispatchPharmacyNotification(pharmacie, notification);
-        } catch (RuntimeException exception) {
-            log.error(
-                    "Pharmacy push dispatch failed after commit for pharmacyId={} notificationId={}.",
-                    pharmacie != null ? pharmacie.getId() : null,
-                    notification != null ? notification.getId() : null,
-                    exception
-            );
-        }
+        asyncPushSender.sendPharmacyPushAsync(pharmacie, notification);
     }
 }

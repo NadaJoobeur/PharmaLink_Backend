@@ -26,6 +26,10 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
             "STOCK_RUPTURE"
     );
 
+    private static final Set<String> PHARMACY_RECLAMATION_TYPES = Set.of(
+            "RECLAMATION"
+    );
+
     @Override
     // Builds the patient push payload with the current patient routes.
     public PushNotificationPayload buildForPatient(NotificationResponse notification) {
@@ -79,6 +83,11 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
             return "/patient/reservation/" + notification.getReservationId();
         }
 
+        // ALERT (reclamation status update) — navigate to the notifications page.
+        if ("ALERT".equals(notification.getType())) {
+            return PATIENT_NOTIFICATIONS_URL;
+        }
+
         return PATIENT_NOTIFICATIONS_URL;
     }
 
@@ -92,6 +101,11 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
 
         if (type != null && PHARMACY_STOCK_TYPES.contains(type)) {
             return PHARMACY_STOCK_URL;
+        }
+
+        // RECLAMATION — navigate to the notifications page for pharmacy staff.
+        if (type != null && PHARMACY_RECLAMATION_TYPES.contains(type)) {
+            return PHARMACY_NOTIFICATIONS_URL;
         }
 
         return PHARMACY_NOTIFICATIONS_URL;
