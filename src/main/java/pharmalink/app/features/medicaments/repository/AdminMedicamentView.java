@@ -15,6 +15,7 @@ public record AdminMedicamentView(
         String nomCommercial,
         String dci,
         String dosage,
+        String dosageUnit,
         FormeMedicament forme,
         String laboratoire,
         Integer quantite,

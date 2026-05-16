@@ -35,6 +35,7 @@ public class AdminMedicamentQueryRepository {
                     m.nomCommercial,
                     m.dci,
                     m.dosage,
+                    m.uniteDosage,
                     m.forme,
                     m.laboratoire,
                     s.quantite,
