@@ -41,6 +41,7 @@ public class AdminMedicamentServiceImpl implements AdminMedicamentService {
                 view.nomCommercial(),
                 view.dci(),
                 view.dosage(),
+                view.dosageUnit(),
                 view.forme(),
                 view.laboratoire(),
                 view.quantite(),

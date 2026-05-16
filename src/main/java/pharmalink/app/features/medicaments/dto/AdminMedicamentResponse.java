@@ -15,6 +15,7 @@ public record AdminMedicamentResponse(
         String nomCommercial,
         String dci,
         String dosage,
+        String dosageUnit,
         FormeMedicament forme,
         String laboratoire,
         Integer quantite,
