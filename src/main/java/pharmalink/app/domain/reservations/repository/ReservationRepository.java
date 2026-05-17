@@ -41,7 +41,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     List<Reservation> findAllByPatientIdWithDetails(@Param("patientId") Long patientId);
 
-    // Charge une reservation d un patient avec ses details.
+    // Charge une réservation d un patient avec ses details.
     @Query("""
             SELECT DISTINCT r FROM Reservation r
             LEFT JOIN FETCH r.items i
@@ -69,7 +69,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     List<Reservation> findAllByPharmacieIdWithDetails(@Param("pharmacieId") Long pharmacieId);
 
-    // Charge une reservation d une pharmacie avec ses details.
+    // Charge une réservation d une pharmacie avec ses details.
     @Query("""
             SELECT DISTINCT r FROM Reservation r
             LEFT JOIN FETCH r.items i
@@ -84,7 +84,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("pharmacieId") Long pharmacieId
     );
 
-    // Charge une reservation par id avec ses details.
+    // Charge une réservation par id avec ses details.
     @Query("""
             SELECT DISTINCT r FROM Reservation r
             LEFT JOIN FETCH r.items i
@@ -96,7 +96,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             """)
     Optional<Reservation> findByIdWithDetails(@Param("reservationId") Long reservationId);
 
-    // Verrouille une reservation patient avec ses details.
+    // Verrouille une réservation patient avec ses details.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT DISTINCT r FROM Reservation r
@@ -112,7 +112,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("patientId") Long patientId
     );
 
-    // Verrouille une reservation pharmacie avec ses details.
+    // Verrouille une réservation pharmacie avec ses details.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT DISTINCT r FROM Reservation r
@@ -128,7 +128,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
             @Param("pharmacieId") Long pharmacieId
     );
 
-    // Charge et verrouille une reservation admin avec ses details.
+    // Charge et verrouille une réservation admin avec ses details.
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             SELECT DISTINCT r FROM Reservation r

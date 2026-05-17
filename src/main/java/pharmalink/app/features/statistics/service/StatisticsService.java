@@ -9,7 +9,7 @@ import pharmalink.app.features.statistics.dto.BiTopMedicamentResponse;
 import pharmalink.app.features.statistics.dto.BiUserActivityResponse;
 import pharmalink.app.features.statistics.dto.BiHeaderKpisResponse;
 
-// Expose les agregats BI calcules depuis les donnees reelles.
+// Expose les agregats BI calcules depuis les donnees réelles.
 public interface StatisticsService {
 
     List<BiTopMedicamentResponse> getTopMedications(int limit);

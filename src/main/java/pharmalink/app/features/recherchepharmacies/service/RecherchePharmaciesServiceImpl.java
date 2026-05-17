@@ -25,7 +25,7 @@ import pharmalink.app.shared.pharmacy.PharmacyOpeningStatusResolver;
 
 @Service
 @RequiredArgsConstructor
-// Ce service recherche les pharmacies actives et n embarque les medicaments que si la recherche en depend.
+// Ce service recherche les pharmacies actives et n embarque les médicaments que si la recherche en depend.
 public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesService {
 
     private static final double EARTH_RADIUS_KM = 6371.0;
@@ -267,7 +267,7 @@ public class RecherchePharmaciesServiceImpl implements RecherchePharmaciesServic
                 .toList();
     }
 
-    // Cette methode compte les medicaments demandes effectivement disponibles.
+    // Cette methode compte les médicaments demandes effectivement disponibles.
     private int countAvailableRequestedMedicaments(List<Stock> stocks) {
         return (int) stocks.stream()
                 .filter(stock -> stock.getQuantite() != null && stock.getQuantite() > 0)

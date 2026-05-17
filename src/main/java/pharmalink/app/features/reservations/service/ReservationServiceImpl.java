@@ -67,7 +67,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Cree une reservation pour le patient authentifie.
+    // Cree une réservation pour le patient authentifie.
     public ReservationResponse createReservation(CreerReservationRequest request) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
         Patient patient = exigerPatient(utilisateurConnecte);
@@ -150,7 +150,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    // Retourne une reservation par identifiant selon le scope utilisateur.
+    // Retourne une réservation par identifiant selon le scope utilisateur.
     public ReservationResponse getReservationById(String reservationId) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
         Long idParse = parseIdentifiant(reservationId, "reservationId");
@@ -161,7 +161,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Met a jour le statut d une reservation avec impact stock.
+    // Met a jour le statut d une réservation avec impact stock.
     public ReservationResponse updateStatutReservation(
             String reservationId,
             MettreAJourStatutReservationRequest request
@@ -243,7 +243,7 @@ public class ReservationServiceImpl implements ReservationService {
             return;
         }
         throw new UnauthorizedException(
-                "Ce role n est pas autorise a modifier le statut d une reservation.");
+                "Ce role n est pas autorise a modifier le statut d une réservation.");
     }
 
     // Valide la transition demandee par un patient.
@@ -311,7 +311,7 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Expire une reservation confirmee si son echeance est bien depassee.
+    // Expire une réservation confirmee si son echeance est bien depassee.
     private boolean expirerReservationConfirmee(Long reservationId) {
         Reservation reservation = reservationRepository.findByIdWithDetailsForUpdate(reservationId)
                 .orElse(null);
@@ -344,7 +344,7 @@ public class ReservationServiceImpl implements ReservationService {
                 reservationExpiree,
                 TypeNotificationPharmacie.RESERVATION_EXPIREE,
                 "Reservation expiree",
-                "La reservation #" + reservationExpiree.getId() + " a expire sans recuperation."
+                "La réservation #" + reservationExpiree.getId() + " a expire sans récupération."
         );
 
         return true;
@@ -383,14 +383,14 @@ public class ReservationServiceImpl implements ReservationService {
 
         return stockRepository.findByPharmacieIdAndMedicamentIdForUpdate(pharmacieId, medicamentId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Stock introuvable pour le medicament reserve : " + medicamentId));
+                        "Stock introuvable pour le médicament reserve : " + medicamentId));
     }
 
     // Verifie que le stock peut couvrir la quantite reservee.
     private void validerQuantiteDisponible(Stock stock, LigneReservation ligne) {
         if (stock.getQuantite() < ligne.getQuantity()) {
             throw new BadRequestException(
-                    "Stock insuffisant pour confirmer le medicament '"
+                    "Stock insuffisant pour confirmer le médicament '"
                     + ligne.getMedicament().getNomCommercial() + "'.");
         }
     }
@@ -424,7 +424,7 @@ public class ReservationServiceImpl implements ReservationService {
         };
     }
 
-    // Cree une notification pharmacie liee a la reservation.
+    // Cree une notification pharmacie liee a la réservation.
     private void notifierPharmacie(
             Reservation reservation,
             TypeNotificationPharmacie type,
@@ -441,7 +441,7 @@ public class ReservationServiceImpl implements ReservationService {
         );
     }
 
-    // Trouve une reservation accessible selon le role connecte.
+    // Trouve une réservation accessible selon le role connecte.
     private Reservation trouverReservationAccessible(
             Long reservationId,
             Utilisateur utilisateurConnecte,
@@ -473,11 +473,11 @@ public class ReservationServiceImpl implements ReservationService {
                             "Reservation introuvable : " + idBrut));
 
             default -> throw new UnauthorizedException(
-                    "Ce role n est pas autorise a acceder aux details d une reservation.");
+                    "Ce role n est pas autorise a acceder aux details d une réservation.");
         };
     }
 
-    // Charge une reservation accessible en posant le verrou des le debut.
+    // Charge une réservation accessible en posant le verrou des le debut.
     private Reservation trouverReservationAccessiblePourMiseAJour(
             Long reservationId,
             Utilisateur utilisateurConnecte,
@@ -581,13 +581,13 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Supprime une reservation et restaure le stock si elle etait confirmee.
+    // Supprime une réservation et restaure le stock si elle etait confirmee.
     public void deleteReservation(String reservationId) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
 
         if (utilisateurConnecte.getRole() == Role.PATIENT) {
             throw new UnauthorizedException(
-                    "Un patient ne peut pas supprimer une reservation depuis cet endpoint.");
+                    "Un patient ne peut pas supprimer une réservation depuis cet endpoint.");
         }
 
         if (utilisateurConnecte.getRole() == Role.ASSISTANT) {
@@ -609,7 +609,7 @@ public class ReservationServiceImpl implements ReservationService {
         reservationRepository.delete(reservation);
     }
 
-    // Restaure le stock seulement si la reservation etait encore confirmee.
+    // Restaure le stock seulement si la réservation etait encore confirmee.
     private void restaurerStockAvantSuppressionSiNecessaire(Reservation reservation) {
         if (reservation.getStatus() == StatutReservation.CONFIRMED) {
             restaurerStockPourReservation(reservation);

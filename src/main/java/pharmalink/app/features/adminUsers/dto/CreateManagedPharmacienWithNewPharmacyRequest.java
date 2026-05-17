@@ -4,7 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.Getter;
 import lombok.Setter;
 
-// Porte les champs minimaux pour creer une nouvelle pharmacie avec son pharmacien.
+// Porte les champs minimaux pour Créer une nouvelle pharmacie avec son pharmacien.
 @Getter
 @Setter
 public class CreateManagedPharmacienWithNewPharmacyRequest extends AbstractAdminUserCreateRequest {

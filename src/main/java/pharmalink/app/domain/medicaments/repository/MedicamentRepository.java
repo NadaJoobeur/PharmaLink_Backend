@@ -42,10 +42,10 @@ public interface MedicamentRepository extends JpaRepository<Medicament, Long>, J
             @Param("laboratoire") String laboratoire
     );
 
-    // Retourne les medicaments partageant la meme DCI pour de futures suggestions.
+    // Retourne les médicaments partageant la meme DCI pour de futures suggestions.
     List<Medicament> findByDciIgnoreCase(String dci);
 
-    // Recherche les medicaments selon le contrat front actuel.
+    // Recherche les médicaments selon le contrat front actuel.
     default List<Medicament> search(String query, FormeMedicament forme, String dosageAmount, String dosageUnit) {
         Specification<Medicament> specification = Specification.where(null);
 

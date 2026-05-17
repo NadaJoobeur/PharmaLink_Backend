@@ -20,13 +20,18 @@ public class StaffUploadResourceConfig implements WebMvcConfigurer {
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
         Path staffStoragePath = Paths.get(uploadDir, "staff").toAbsolutePath().normalize();
         Path usersStoragePath = Paths.get(uploadDir, "users").toAbsolutePath().normalize();
+        Path ordonnancesStoragePath = Paths.get(uploadDir, "ordonnances").toAbsolutePath().normalize();
         String staffResourceLocation = staffStoragePath.toUri().toString();
         String usersResourceLocation = usersStoragePath.toUri().toString();
+        String ordonnancesResourceLocation = ordonnancesStoragePath.toUri().toString();
 
         registry.addResourceHandler("/uploads/staff/**")
                 .addResourceLocations(staffResourceLocation);
 
         registry.addResourceHandler("/uploads/users/**")
                 .addResourceLocations(usersResourceLocation);
+
+        registry.addResourceHandler("/uploads/ordonnances/**")
+                .addResourceLocations(ordonnancesResourceLocation);
     }
 }

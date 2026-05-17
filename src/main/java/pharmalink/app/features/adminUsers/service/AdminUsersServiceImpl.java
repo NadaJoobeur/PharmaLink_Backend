@@ -614,7 +614,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         return pharmacie;
     }
 
-    // Verifie qu une pharmacie peut reellement recevoir un assistant.
+    // Verifie qu une pharmacie peut réellement recevoir un assistant.
     private void assertAssistantEligiblePharmacy(Pharmacie pharmacie) {
         if (!isAssistantEligiblePharmacy(pharmacie)) {
             throw new BadRequestException(

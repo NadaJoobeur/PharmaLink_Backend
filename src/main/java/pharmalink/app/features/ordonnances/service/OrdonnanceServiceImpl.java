@@ -146,7 +146,9 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
             throw new BadRequestException("Unable to store ordonnance image file");
         }
 
-        return targetFilePath.toString().replace("\\", "/");
+        return Paths.get("ordonnances", String.valueOf(patientId), generatedFileName)
+                .toString()
+                .replace("\\", "/");
     }
 
 // Extracts original file extension for storage naming.

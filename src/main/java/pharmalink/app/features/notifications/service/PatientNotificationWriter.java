@@ -6,7 +6,7 @@ import pharmalink.app.features.notifications.dto.NotificationResponse;
 // Centralise la creation et la diffusion des notifications patient.
 public interface PatientNotificationWriter {
 
-    // Cree une notification patient liee a une reservation.
+    // Cree une notification patient liee a une réservation.
     NotificationResponse createReservationNotification(
             Patient patient,
             Long reservationId,

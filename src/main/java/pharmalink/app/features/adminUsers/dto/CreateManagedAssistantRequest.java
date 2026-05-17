@@ -8,7 +8,7 @@ import pharmalink.app.domain.comptes.model.PermissionAssistant;
 
 import java.util.Set;
 
-// Porte les champs requis pour creer un assistant depuis l admin.
+// Porte les champs requis pour Créer un assistant depuis l admin.
 @Getter
 @Setter
 public class CreateManagedAssistantRequest extends AbstractAdminUserCreateRequest {
