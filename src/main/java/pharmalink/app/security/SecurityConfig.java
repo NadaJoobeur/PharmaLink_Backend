@@ -58,6 +58,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/admin/login", "/api/admin/verify-totp").permitAll()
                 .requestMatchers("/api/admin/qr-code").permitAll()
                 .requestMatchers("/api/pharmacie/register").permitAll()
+                .requestMatchers("/uploads/ordonnances/**").permitAll()
                 .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

@@ -1,10 +1,19 @@
 package pharmalink.app.features.reservations.service;
 
+import java.io.IOException;
+import java.net.MalformedURLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.UrlResource;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
@@ -46,6 +55,9 @@ import pharmalink.app.security.CurrentUserService;
 @RequiredArgsConstructor
 // Implemente le cycle de vie des reservations avec impact stock.
 public class ReservationServiceImpl implements ReservationService {
+
+    @Value("${app.upload.dir:storage}")
+    private String uploadDir;
 
     private final NotificationPharmacieRepository notificationPharmacieRepository;
     private final ReservationRepository reservationRepository;
@@ -157,6 +169,30 @@ public class ReservationServiceImpl implements ReservationService {
 
         Reservation reservation = trouverReservationAccessible(idParse, utilisateurConnecte, reservationId);
         return reservationMapper.toResponse(reservation);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ReservationOrdonnanceContent getOrdonnanceImage(String reservationId) {
+        Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
+        Long idParse = parseIdentifiant(reservationId, "reservationId");
+        Reservation reservation = trouverReservationAccessible(idParse, utilisateurConnecte, reservationId);
+
+        if (reservation.getOrdonnance() == null || reservation.getOrdonnance().getImageUrl() == null) {
+            throw new ResourceNotFoundException("Aucune ordonnance n'est disponible pour cette reservation.");
+        }
+
+        Path ordonnancePath = resolveOrdonnancePath(reservation.getOrdonnance().getImageUrl());
+
+        if (Files.notExists(ordonnancePath) || !Files.isRegularFile(ordonnancePath)) {
+            throw new ResourceNotFoundException("Le fichier d'ordonnance est introuvable.");
+        }
+
+        return new ReservationOrdonnanceContent(
+                buildOrdonnanceResource(ordonnancePath),
+                detectOrdonnanceMediaType(ordonnancePath),
+                ordonnancePath.getFileName().toString()
+        );
     }
 
     @Override
@@ -577,6 +613,80 @@ public class ReservationServiceImpl implements ReservationService {
         }
         String trimmed = valeur.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    // Resolves a persisted ordonnance path to a safe local file path within storage/ordonnances.
+    private Path resolveOrdonnancePath(String storedImageUrl) {
+        if (storedImageUrl == null || storedImageUrl.isBlank()) {
+            throw new ResourceNotFoundException("Aucune ordonnance n'est disponible pour cette reservation.");
+        }
+
+        String normalized = storedImageUrl.trim().replace("\\", "/");
+
+        if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+            throw new BadRequestException("Les ordonnances distantes ne sont pas supportees par cet endpoint.");
+        }
+
+        if (normalized.startsWith("/uploads/")) {
+            normalized = normalized.substring("/uploads/".length());
+        } else if (normalized.startsWith("uploads/")) {
+            normalized = normalized.substring("uploads/".length());
+        } else if (normalized.startsWith("storage/")) {
+            normalized = normalized.substring("storage/".length());
+        }
+
+        Path uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
+        Path ordonnancesRoot = uploadRoot.resolve("ordonnances").normalize();
+        Path ordonnancePath = uploadRoot.resolve(normalized).normalize();
+
+        if (!ordonnancePath.startsWith(ordonnancesRoot)) {
+            throw new BadRequestException("Chemin d'ordonnance invalide.");
+        }
+
+        return ordonnancePath;
+    }
+
+    // Builds a readable resource backed by the ordonnance file.
+    private Resource buildOrdonnanceResource(Path ordonnancePath) {
+        try {
+            Resource resource = new UrlResource(ordonnancePath.toUri());
+
+            if (!resource.exists() || !resource.isReadable()) {
+                throw new ResourceNotFoundException("Le fichier d'ordonnance est introuvable.");
+            }
+
+            return resource;
+        } catch (MalformedURLException exception) {
+            throw new BadRequestException("Chemin d'ordonnance invalide.");
+        }
+    }
+
+    // Detects the MIME type of the ordonnance image served to the frontend.
+    private MediaType detectOrdonnanceMediaType(Path ordonnancePath) {
+        try {
+            String contentType = Files.probeContentType(ordonnancePath);
+
+            if (contentType != null && !contentType.isBlank()) {
+                return MediaType.parseMediaType(contentType);
+            }
+        } catch (IOException ignored) {
+        }
+
+        String fileName = ordonnancePath.getFileName().toString().toLowerCase();
+
+        if (fileName.endsWith(".png")) {
+            return MediaType.IMAGE_PNG;
+        }
+
+        if (fileName.endsWith(".webp")) {
+            return MediaType.parseMediaType("image/webp");
+        }
+
+        if (fileName.endsWith(".gif")) {
+            return MediaType.IMAGE_GIF;
+        }
+
+        return MediaType.IMAGE_JPEG;
     }
 
     @Override

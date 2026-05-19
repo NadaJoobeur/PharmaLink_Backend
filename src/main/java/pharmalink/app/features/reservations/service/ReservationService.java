@@ -24,6 +24,11 @@ public interface ReservationService {
     ReservationResponse getReservationById(String reservationId);
 
     /**
+     * Returns the ordonnance image content for one reservation when accessible.
+     */
+    ReservationOrdonnanceContent getOrdonnanceImage(String reservationId);
+
+    /**
      * Updates reservation status when authorized for authenticated user.
      */
     ReservationResponse updateStatutReservation(

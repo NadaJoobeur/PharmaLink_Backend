@@ -3,6 +3,8 @@ package pharmalink.app.features.reservations.controller;
 import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -16,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import pharmalink.app.features.reservations.dto.CreerReservationRequest;
 import pharmalink.app.features.reservations.dto.MettreAJourStatutReservationRequest;
 import pharmalink.app.features.reservations.dto.ReservationResponse;
+import pharmalink.app.features.reservations.service.ReservationOrdonnanceContent;
 import pharmalink.app.features.reservations.service.ReservationService;
 
 @RestController
@@ -45,6 +48,22 @@ public class ReservationController {
 // Returns one reservation by identifier when accessible to user scope.
     public ResponseEntity<ReservationResponse> getReservationById(@PathVariable String reservationId) {
         return ResponseEntity.ok(reservationService.getReservationById(reservationId));
+    }
+
+    @GetMapping("/{reservationId}/ordonnance")
+// Returns the ordonnance image tied to the reservation when accessible to user scope.
+    public ResponseEntity<Resource> getReservationOrdonnance(@PathVariable String reservationId) {
+        ReservationOrdonnanceContent ordonnanceContent = reservationService.getOrdonnanceImage(reservationId);
+
+        return ResponseEntity.ok()
+                .contentType(ordonnanceContent.mediaType())
+                .header(
+                        HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + ordonnanceContent.fileName() + "\""
+                )
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
+                .header(HttpHeaders.PRAGMA, "no-cache")
+                .body(ordonnanceContent.resource());
     }
 
     @PatchMapping("/{reservationId}/status")
