@@ -103,7 +103,8 @@ public class ReservationMapper {
             String note = resoudreNoteStatut(reservation.getStatus(), reservation.getRefusalReason());
 
             // Préférer confirmedAt quand disponible — plus précis que updatedAt.
-            LocalDateTime dateStatut = (reservation.getConfirmedAt() != null)
+            LocalDateTime dateStatut = reservation.getStatus() == StatutReservation.CONFIRMED
+                    && reservation.getConfirmedAt() != null
                     ? reservation.getConfirmedAt()
                     : reservation.getUpdatedAt();
 

@@ -98,4 +98,9 @@ public enum StatutReservation {
         EnumSet<StatutReservation> autorisees = TRANSITIONS_PATIENT.get(this);
         return autorisees != null && autorisees.contains(cible);
     }
+
+    // L admin peut corriger librement un statut vers n importe quel autre statut.
+    public boolean peutTransitionnerVersAdmin(StatutReservation cible) {
+        return cible != null && cible != this;
+    }
 }

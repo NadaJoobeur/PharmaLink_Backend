@@ -274,6 +274,10 @@ public class ReservationServiceImpl implements ReservationService {
             validerTransitionPatient(reservation, nouveauStatut);
             return;
         }
+        if (role == Role.ADMIN) {
+            validerTransitionAdmin(reservation, nouveauStatut);
+            return;
+        }
         if (role == Role.PHARMACIEN || role == Role.ASSISTANT || role == Role.ADMIN) {
             validerTransitionStaff(reservation, nouveauStatut);
             return;
@@ -288,6 +292,15 @@ public class ReservationServiceImpl implements ReservationService {
             throw new BadRequestException(
                     "Impossible de passer au statut '" + nouveauStatut.toApiValue()
                     + "' depuis '" + reservation.getStatus().toApiValue() + "'."
+            );
+        }
+    }
+
+    // Valide la transition demandee par un administrateur.
+    private void validerTransitionAdmin(Reservation reservation, StatutReservation nouveauStatut) {
+        if (!reservation.getStatus().peutTransitionnerVersAdmin(nouveauStatut)) {
+            throw new BadRequestException(
+                    "La réservation est déjà au statut '" + nouveauStatut.toApiValue() + "'."
             );
         }
     }
@@ -309,10 +322,16 @@ public class ReservationServiceImpl implements ReservationService {
             String motifRefus
     ) {
         switch (nouveauStatut) {
+            case PENDING -> {
+                reservation.setConfirmedAt(null);
+                reservation.setExpiresAt(null);
+                reservation.setRefusalReason(null);
+            }
             case CONFIRMED -> {
                 LocalDateTime maintenant = LocalDateTime.now();
                 reservation.setConfirmedAt(maintenant);
                 reservation.setExpiresAt(maintenant.plusHours(24));
+                reservation.setRefusalReason(null);
             }
             case REFUSED -> {
                 String motifNormalise = normaliserVersNull(motifRefus);
@@ -323,7 +342,7 @@ public class ReservationServiceImpl implements ReservationService {
                 reservation.setRefusalReason(motifNormalise);
             }
             default -> {
-                // Rien a faire pour les autres statuts.
+                reservation.setRefusalReason(null);
             }
         }
     }
@@ -334,17 +353,22 @@ public class ReservationServiceImpl implements ReservationService {
             StatutReservation ancienStatut,
             StatutReservation nouveauStatut
     ) {
-        if (ancienStatut == StatutReservation.PENDING
-                && nouveauStatut == StatutReservation.CONFIRMED) {
+        boolean ancienStatutReserveStock = statutReserveStock(ancienStatut);
+        boolean nouveauStatutReserveStock = statutReserveStock(nouveauStatut);
+
+        if (!ancienStatutReserveStock && nouveauStatutReserveStock) {
             decrementerStockPourReservation(reservation);
             return;
         }
 
-        if (ancienStatut == StatutReservation.CONFIRMED
-                && (nouveauStatut == StatutReservation.CANCELLED
-                || nouveauStatut == StatutReservation.EXPIRED)) {
+        if (ancienStatutReserveStock && !nouveauStatutReserveStock) {
             restaurerStockPourReservation(reservation);
         }
+    }
+
+    // Retourne vrai si le statut implique un stock déjà reserve ou sorti.
+    private boolean statutReserveStock(StatutReservation statut) {
+        return statut == StatutReservation.CONFIRMED || statut == StatutReservation.RETRIEVED;
     }
 
     // Expire une réservation confirmee si son echeance est bien depassee.
