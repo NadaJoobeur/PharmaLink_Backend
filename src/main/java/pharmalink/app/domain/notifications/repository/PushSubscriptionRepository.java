@@ -32,4 +32,7 @@ public interface PushSubscriptionRepository extends JpaRepository<PushSubscripti
 
     // Deletes one subscription by current user and endpoint.
     long deleteByUtilisateurIdAndEndpoint(Long utilisateurId, String endpoint);
+
+    // Deletes all subscriptions linked to one user.
+    long deleteByUtilisateurId(Long utilisateurId);
 }

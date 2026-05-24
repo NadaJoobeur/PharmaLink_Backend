@@ -65,6 +65,7 @@ public class DotenvConfig implements
                 Map.entry("APP_PUSH_ENABLED", dotenv.get("APP_PUSH_ENABLED", "false")),
                 Map.entry("APP_PUSH_VAPID_PUBLIC_KEY", dotenv.get("APP_PUSH_VAPID_PUBLIC_KEY", "")),
                 Map.entry("APP_PUSH_VAPID_PRIVATE_KEY", dotenv.get("APP_PUSH_VAPID_PRIVATE_KEY", "")),
+                Map.entry("OCR_SERVICE_URL", dotenv.get("OCR_SERVICE_URL", "http://localhost:5000")),
                 Map.entry("APP_PUSH_VAPID_SUBJECT", dotenv.get(
                         "APP_PUSH_VAPID_SUBJECT",
                         "mailto:no-reply@pharmalink.local"

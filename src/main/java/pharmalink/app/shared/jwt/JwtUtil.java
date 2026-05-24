@@ -112,6 +112,11 @@ public String generateToken(String email,
         return extractClaims(token).getSubject();
     }
 
+// Extrait la date d emission du token.
+    public Date extractIssuedAt(String token) {
+        return extractClaims(token).getIssuedAt();
+    }
+
 // Extrait le role contenu dans le payload du token.
     public String extractRole(String token) {
         return extractClaims(token).get("role", String.class);

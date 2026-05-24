@@ -2,22 +2,31 @@ package pharmalink.app.features.pharmacy.assistants.service;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pharmalink.app.common.exception.BadRequestException;
+import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.domain.comptes.model.Assistant;
+import pharmalink.app.domain.comptes.model.AssistantInvitationRevocation;
 import pharmalink.app.domain.comptes.model.Pharmacien;
 import pharmalink.app.domain.comptes.model.StatutAssistant;
 import pharmalink.app.domain.comptes.model.StatutUtilisateur;
 import pharmalink.app.domain.comptes.repository.AssistantRepository;
+import pharmalink.app.domain.comptes.repository.AssistantInvitationRevocationRepository;
 import pharmalink.app.domain.comptes.repository.PharmacienRepository;
 import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
+import pharmalink.app.domain.notifications.repository.NotificationUtilisateurRepository;
+import pharmalink.app.domain.notifications.repository.PushSubscriptionRepository;
+import pharmalink.app.domain.reclamations.repository.ReclamationRepository;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantCreateRequest;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantResponse;
+import pharmalink.app.features.pharmacy.assistants.dto.UpdateAssistantRequest;
 import pharmalink.app.features.pharmacy.assistants.dto.UpdateAssistantStatusRequest;
 import pharmalink.app.features.pharmacy.assistants.mapper.AssistantMapper;
+import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationResponse;
 import pharmalink.app.shared.jwt.JwtUtil;
 import pharmalink.app.shared.mail.EmailService;
@@ -38,6 +47,10 @@ public class AssistantServiceImpl implements AssistantService {
     private final PharmacienRepository pharmacienRepository;
     private final UtilisateurRepository utilisateurRepository;
     private final AssistantRepository assistantRepository;
+    private final AssistantInvitationRevocationRepository assistantInvitationRevocationRepository;
+    private final NotificationUtilisateurRepository notificationUtilisateurRepository;
+    private final PushSubscriptionRepository pushSubscriptionRepository;
+    private final ReclamationRepository reclamationRepository;
     private final AssistantMapper assistantMapper;
     private final JwtUtil jwtUtil;
     private final EmailService emailService;
@@ -55,6 +68,8 @@ public class AssistantServiceImpl implements AssistantService {
         Assistant assistant = assistantRepository.findByEmail(request.getEmail())
                 .map(existingAssistant -> reusePendingAssistant(existingAssistant, request, pharmacien))
                 .orElseGet(() -> createPendingAssistant(request, pharmacien));
+
+        clearInvitationRevocation(assistant.getEmail(), assistant.getPharmacie().getId());
 
         String activationToken = jwtUtil.generateAssistantActivationToken(
                 assistant.getEmail(),
@@ -94,6 +109,65 @@ public class AssistantServiceImpl implements AssistantService {
                 .stream()
                 .map(assistantMapper::toResponse)
                 .toList();
+    }
+
+    @Override
+    // Met a jour les informations metier d un assistant, meme s il est encore en attente d activation.
+    public AssistantResponse updateAssistant(
+            Long assistantId,
+            UpdateAssistantRequest request,
+            String pharmacienEmail
+    ) {
+        Pharmacien pharmacien = pharmacienRepository.findByEmail(pharmacienEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Pharmacien connecte introuvable"));
+
+        Assistant assistant = assistantRepository
+                .findByIdAndPharmacieId(assistantId, pharmacien.getPharmacie().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Assistant introuvable pour cette pharmacie"));
+
+        assistant.refreshInvitationData(
+                request.getNom().trim(),
+                request.getPrenom().trim(),
+                request.getTelephone().trim(),
+                request.getPermissions()
+        );
+
+        if (request.getStatut() != null) {
+            validateEditableStatus(request.getStatut());
+            validateAssistantStatusUpdateEligibility(assistant);
+
+            assistant.setStatut(request.getStatut());
+            assistant.setSuspendedByPharmacy(Boolean.FALSE);
+            assistant.setStatutAvantSuspensionPharmacie(null);
+        }
+
+        Assistant savedAssistant = assistantRepository.save(assistant);
+        return assistantMapper.toResponse(savedAssistant);
+    }
+
+    @Override
+    // Supprime l assistant, purge les donnees techniques et detache l historique metier utile.
+    public MessageResponse deleteAssistant(Long assistantId, String pharmacienEmail) {
+        Pharmacien pharmacien = pharmacienRepository.findByEmail(pharmacienEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("Pharmacien connecte introuvable"));
+
+        Assistant assistant = assistantRepository
+                .findByIdAndPharmacieId(assistantId, pharmacien.getPharmacie().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Assistant introuvable pour cette pharmacie"));
+
+        revokeInvitation(assistant);
+        detachOrDeleteLinkedData(assistant);
+
+        try {
+            assistantRepository.delete(assistant);
+            assistantRepository.flush();
+        } catch (DataIntegrityViolationException exception) {
+            throw new ConflictException(
+                    "Suppression impossible car cet assistant est encore lie a des donnees."
+            );
+        }
+
+        return new MessageResponse("Assistant supprime avec succes.");
     }
 
     @Override
@@ -185,5 +259,39 @@ public class AssistantServiceImpl implements AssistantService {
     // Genere un mot de passe temporaire inutilisable tant que l'assistant n'a pas active son compte.
     private String generateTemporaryPassword() {
         return passwordEncoder.encode(UUID.randomUUID().toString());
+    }
+
+    // Supprime les donnees techniques et detache les reclamations tout en conservant leur historique.
+    private void detachOrDeleteLinkedData(Assistant assistant) {
+        Long assistantUserId = assistant.getId();
+
+        if (assistantUserId == null) {
+            return;
+        }
+
+        pushSubscriptionRepository.deleteByUtilisateurId(assistantUserId);
+        notificationUtilisateurRepository.deleteByUtilisateurId(assistantUserId);
+        reclamationRepository.clearSenderUserBySenderUserId(assistantUserId);
+    }
+
+    // Memorise la revocation de l invitation pour invalider tout ancien lien d activation.
+    private void revokeInvitation(Assistant assistant) {
+        assistantInvitationRevocationRepository
+                .findByEmailAndPharmacieId(assistant.getEmail(), assistant.getPharmacie().getId())
+                .ifPresentOrElse(
+                        existingRevocation -> existingRevocation.setRevokedAt(LocalDateTime.now()),
+                        () -> assistantInvitationRevocationRepository.save(
+                                new AssistantInvitationRevocation(
+                                        assistant.getEmail(),
+                                        assistant.getPharmacie().getId(),
+                                        LocalDateTime.now()
+                                )
+                        )
+                );
+    }
+
+    // Le renvoi d invitation doit lever toute ancienne revocation sur le meme couple email/pharmacie.
+    private void clearInvitationRevocation(String email, Long pharmacieId) {
+        assistantInvitationRevocationRepository.deleteByEmailAndPharmacieId(email, pharmacieId);
     }
 }

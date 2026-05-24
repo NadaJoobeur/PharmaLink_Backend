@@ -10,8 +10,10 @@ import org.springframework.web.bind.annotation.*;
 
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantCreateRequest;
 import pharmalink.app.features.pharmacy.assistants.dto.AssistantResponse;
+import pharmalink.app.features.pharmacy.assistants.dto.UpdateAssistantRequest;
 import pharmalink.app.features.pharmacy.assistants.dto.UpdateAssistantStatusRequest;
 import pharmalink.app.features.pharmacy.assistants.service.AssistantService;
+import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.pharmacy.onboarding.dto.PharmacienActivationResponse;
 
 import java.util.List;
@@ -40,6 +42,29 @@ public class AssistantController {
     public ResponseEntity<List<AssistantResponse>> getAssistants(Authentication authentication) {
         return ResponseEntity.ok(
                 assistantService.getAssistantsByPharmacien(authentication.getName())
+        );
+    }
+
+    @PutMapping("/{assistantId}")
+    // Met a jour les informations fonctionnelles d un assistant de la pharmacie courante.
+    public ResponseEntity<AssistantResponse> updateAssistant(
+            @PathVariable Long assistantId,
+            @Valid @RequestBody UpdateAssistantRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                assistantService.updateAssistant(assistantId, request, authentication.getName())
+        );
+    }
+
+    @DeleteMapping("/{assistantId}")
+    // Supprime un assistant de la pharmacie courante.
+    public ResponseEntity<MessageResponse> deleteAssistant(
+            @PathVariable Long assistantId,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                assistantService.deleteAssistant(assistantId, authentication.getName())
         );
     }
 
