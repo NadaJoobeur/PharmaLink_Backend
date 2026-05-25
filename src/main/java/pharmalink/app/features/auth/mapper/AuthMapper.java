@@ -89,6 +89,10 @@ public class AuthMapper {
             if (pharmacie == null || isPharmacyProfileIncomplete(pharmacie)) {
                 return "/pharmacy/onboarding";
             }
+
+            if (Boolean.TRUE.equals(pharmacien.getPasswordChangeRequired())) {
+                return "/pharmacy/staff-profile";
+            }
         }
 
         return null;

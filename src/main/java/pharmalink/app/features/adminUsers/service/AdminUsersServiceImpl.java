@@ -365,6 +365,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         pharmacien.setRole(Role.PHARMACIEN);
         pharmacien.setStatut(StatutUtilisateur.ACTIF);
         pharmacien.setCreatedByAdmin(true);
+        pharmacien.setPasswordChangeRequired(Boolean.TRUE);
         pharmacien.setPharmacie(savedPharmacie);
 
         Pharmacien savedPharmacien = pharmacienRepository.save(pharmacien);
@@ -434,6 +435,7 @@ public class AdminUsersServiceImpl implements AdminUsersService {
         pharmacien.setRole(Role.PHARMACIEN);
         pharmacien.setStatut(StatutUtilisateur.ACTIF);
         pharmacien.setCreatedByAdmin(true);
+        pharmacien.setPasswordChangeRequired(Boolean.TRUE);
         pharmacien.setPharmacie(pharmacie);
 
         Pharmacien savedPharmacien = pharmacienRepository.save(pharmacien);

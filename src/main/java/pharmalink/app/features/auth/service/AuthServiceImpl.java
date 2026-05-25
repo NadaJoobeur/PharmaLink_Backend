@@ -45,8 +45,10 @@ import pharmalink.app.shared.totp.TotpUtil;
 // Implemente le login, le contexte utilisateur courant et les operations liees au compte.
 public class AuthServiceImpl implements AuthService {
 
-    private static final String GENERIC_FORGOT_PASSWORD_MESSAGE =
-            "If an account exists for this email, a reset link has been sent.";
+    private static final String FORGOT_PASSWORD_SUCCESS_MESSAGE =
+            "Si un compte existe pour cet e-mail, un lien de reinitialisation a ete envoye.";
+    private static final String FORGOT_PASSWORD_EMAIL_NOT_FOUND_MESSAGE =
+            "Aucun compte n'est associe a cette adresse e-mail.";
 
     private final UtilisateurRepository utilisateurRepository;
     private final PatientRepository patientRepository;
@@ -235,24 +237,25 @@ public class AuthServiceImpl implements AuthService {
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
         String normalizedEmail = normalizeEmail(request.getEmail());
 
-        utilisateurRepository.findByEmail(normalizedEmail).ifPresent(utilisateur -> {
-            String resetToken = newToken();
-            utilisateur.setPasswordResetToken(resetToken);
-            utilisateur.setPasswordResetTokenExpiresAt(
-                    LocalDateTime.now().plusMinutes(authProperties.getPasswordResetExpirationMinutes())
-            );
+        Utilisateur utilisateur = utilisateurRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new BadRequestException(FORGOT_PASSWORD_EMAIL_NOT_FOUND_MESSAGE));
 
-            utilisateurRepository.save(utilisateur);
+        String resetToken = newToken();
+        utilisateur.setPasswordResetToken(resetToken);
+        utilisateur.setPasswordResetTokenExpiresAt(
+                LocalDateTime.now().plusMinutes(authProperties.getPasswordResetExpirationMinutes())
+        );
 
-            String resetLink = appendToken(authProperties.getFrontendResetPasswordUrl(), resetToken);
-            emailService.sendPasswordResetEmail(
-                    utilisateur.getEmail(),
-                    authProperties.getMailFrom(),
-                    resetLink
-            );
-        });
+        utilisateurRepository.save(utilisateur);
 
-        return new MessageResponse(GENERIC_FORGOT_PASSWORD_MESSAGE);
+        String resetLink = appendToken(authProperties.getFrontendResetPasswordUrl(), resetToken);
+        emailService.sendPasswordResetEmail(
+                utilisateur.getEmail(),
+                authProperties.getMailFrom(),
+                resetLink
+        );
+
+        return new MessageResponse(FORGOT_PASSWORD_SUCCESS_MESSAGE);
     }
 
     @Override

@@ -87,6 +87,7 @@ public class MyProfileServiceImpl implements MyProfileService {
         }
 
         utilisateur.setPassword(passwordEncoder.encode(request.newPassword()));
+        utilisateur.setPasswordChangeRequired(Boolean.FALSE);
         utilisateurRepository.save(utilisateur);
     }
 

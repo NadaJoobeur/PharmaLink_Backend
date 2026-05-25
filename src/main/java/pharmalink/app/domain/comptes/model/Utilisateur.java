@@ -75,6 +75,9 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private Boolean createdByAdmin;
 
+    @Column(nullable = false)
+    private Boolean passwordChangeRequired = Boolean.FALSE;
+
     @Column(unique = true)
     private String emailVerificationToken;
 

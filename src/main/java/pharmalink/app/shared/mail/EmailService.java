@@ -114,23 +114,41 @@ public class EmailService {
 // Envoie un email simple de verification de compte.
     @Async
     public void sendAccountVerificationEmail(String to, String from, String verificationLink) {
-        String subject = "Verify your MedFinder account";
-        String body = "Welcome to MedFinder. Click this link to verify your account: " + verificationLink;
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
 
-        sendEmail(to, from, subject, body);
+            helper.setTo(to);
+            helper.setFrom(from);
+            helper.setSubject("Verify your MedFinder account");
+            helper.setText(buildAccountVerificationEmail(verificationLink), true);
+
+            mailSender.send(message);
+        } catch (MessagingException ex) {
+            log.error("Unable to send account verification email to {}", to, ex);
+        }
     }
 
     /**
      * Cette mÃ©thode envoie un email de rÃ©initialisation du mot de passe.
-     * Elle utilise un email simple en texte brut.
+     * Le contenu est envoyé en HTML avec un bouton d'action.
      */
-// Envoie un email simple de reinitialisation du mot de passe.
+// Envoie un email HTML de reinitialisation du mot de passe.
     @Async
     public void sendPasswordResetEmail(String to, String from, String resetLink) {
-        String subject = "Reset your MedFinder password";
-        String body = "You requested a password reset. Click this link to reset your password: " + resetLink;
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
 
-        sendEmail(to, from, subject, body);
+            helper.setTo(to);
+            helper.setFrom(from);
+            helper.setSubject("Reset your MedFinder password");
+            helper.setText(buildPasswordResetEmail(resetLink), true);
+
+            mailSender.send(message);
+        } catch (MessagingException ex) {
+            log.error("Unable to send password reset email to {}", to, ex);
+        }
     }
 
     /**
@@ -157,70 +175,135 @@ public class EmailService {
      * Cette mÃ©thode construit le contenu HTML de l'email d'activation pharmacien.
      * Elle contient le lien d'activation envoyÃ© au propriÃ©taire.
      */
-// Construit le contenu HTML de l'email d'activation pharmacien.
+    // Construit le contenu HTML de l'email d'activation pharmacien.
     private String buildActivationEmail(String ownerFullName, String pharmacyName, String activationLink) {
-        return """
-                <html>
-                  <body style="font-family: Arial, sans-serif; color: #1f2937;">
-                    <h2>Activation de votre compte pharmacien</h2>
-                    <p>Bonjour %s,</p>
-                    <p>Votre demande pour la pharmacie <strong>%s</strong> a ete validee.</p>
-                    <p>Pour activer votre compte et definir votre mot de passe, cliquez sur le lien ci-dessous :</p>
-                    <p>
-                      <a href="%s" style="display:inline-block;padding:12px 18px;background:#0ea5a4;color:white;text-decoration:none;border-radius:8px;">
-                        Activer mon compte
-                      </a>
-                    </p>
-                    <p>Ce lien est valable pendant <strong>48 heures</strong>.</p>
-                  </body>
-                </html>
-                """.formatted(ownerFullName, pharmacyName, activationLink);
+        return buildEmailLayout(
+                "Activation de votre compte pharmacien",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour %s,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Votre demande pour la pharmacie <strong>%s</strong> a ete validee.
+                        </p>
+                        <p style="margin:0 0 28px;font-size:16px;line-height:1.7;">
+                          Pour activer votre compte et definir votre mot de passe, cliquez sur le bouton ci-dessous :
+                        </p>
+                        %s
+                        %s
+                        %s
+                        """
+                        .formatted(
+                                ownerFullName,
+                                pharmacyName,
+                                buildActionButton(activationLink, "Activer mon compte"),
+                                buildInfoCard("Ce lien est valable pendant <strong>48 heures</strong>."),
+                                buildFallbackLink(activationLink)
+                        )
+        );
     }
 
     /**
      * Cette mÃ©thode construit le contenu HTML de l'email de refus pharmacie.
      * Elle affiche aussi le motif du refus.
      */
-// Construit le contenu HTML de l'email de refus d'inscription pharmacie.
+    // Construit le contenu HTML de l'email de refus d'inscription pharmacie.
     private String buildRejectionEmail(String ownerFullName, String pharmacyName, String rejectionReason) {
-        return """
-                <html>
-                  <body style="font-family: Arial, sans-serif; color: #1f2937;">
-                    <h2>Refus de votre demande</h2>
-                    <p>Bonjour %s,</p>
-                    <p>Votre demande d'inscription pour la pharmacie <strong>%s</strong> n'a pas pu etre validee.</p>
-                    <p><strong>Motif du refus :</strong></p>
-                    <p style="padding:12px;background:#fef2f2;border:1px solid #fecaca;border-radius:8px;color:#991b1b;">
-                      %s
-                    </p>
-                    <p>Vous pouvez corriger votre dossier puis soumettre une nouvelle demande si necessaire.</p>
-                  </body>
-                </html>
-                """.formatted(ownerFullName, pharmacyName, rejectionReason);
+        return buildEmailLayout(
+                "Refus de votre demande",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour %s,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Votre demande d'inscription pour la pharmacie <strong>%s</strong> n'a pas pu etre validee.
+                        </p>
+                        <p style="margin:0 0 14px;font-size:15px;line-height:1.7;color:#334155;font-weight:700;">
+                          Motif du refus
+                        </p>
+                        <div style="margin:0 0 24px;padding:16px 18px;background:#fef2f2;border:1px solid #fecaca;border-radius:12px;">
+                          <p style="margin:0;font-size:14px;line-height:1.7;color:#991b1b;">%s</p>
+                        </div>
+                        %s
+                        """
+                        .formatted(
+                                ownerFullName,
+                                pharmacyName,
+                                rejectionReason,
+                                buildInfoCard("Vous pouvez corriger votre dossier puis soumettre une nouvelle demande si necessaire.")
+                        )
+        );
     }
 
     /**
      * Cette mÃ©thode construit le contenu HTML de l'email d'activation assistant.
      * Elle contient le lien pour dÃ©finir le mot de passe.
      */
-// Construit le contenu HTML de l'email d'activation assistant.
+    // Construit le contenu HTML de l'email d'activation assistant.
     private String buildAssistantActivationEmail(String assistantFullName, String pharmacyName, String activationLink) {
-        return """
-                <html>
-                  <body style="font-family: Arial, sans-serif; color: #1f2937;">
-                    <h2>Activation de votre compte assistant</h2>
-                    <p>Bonjour %s,</p>
-                    <p>Un compte assistant a ete prepare pour la pharmacie <strong>%s</strong>.</p>
-                    <p>Pour definir votre mot de passe et activer votre compte, cliquez sur le lien ci-dessous :</p>
-                    <p>
-                      <a href="%s" style="display:inline-block;padding:12px 18px;background:#0ea5a4;color:white;text-decoration:none;border-radius:8px;">
-                        Activer mon compte
-                      </a>
-                    </p>
-                    <p>Ce lien est valable pendant <strong>48 heures</strong>.</p>
-                  </body>
-                </html>
-                """.formatted(assistantFullName, pharmacyName, activationLink);
+        return buildEmailLayout(
+                "Activation de votre compte assistant",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour %s,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Un compte assistant a ete prepare pour la pharmacie <strong>%s</strong>.
+                        </p>
+                        <p style="margin:0 0 28px;font-size:16px;line-height:1.7;">
+                          Pour definir votre mot de passe et activer votre compte, cliquez sur le bouton ci-dessous :
+                        </p>
+                        %s
+                        %s
+                        %s
+                        """
+                        .formatted(
+                                assistantFullName,
+                                pharmacyName,
+                                buildActionButton(activationLink, "Activer mon compte"),
+                                buildInfoCard("Ce lien est valable pendant <strong>48 heures</strong>."),
+                                buildFallbackLink(activationLink)
+                        )
+        );
+    }
+
+    // Construit le contenu HTML de l email de verification de compte.
+    private String buildAccountVerificationEmail(String verificationLink) {
+        return buildEmailLayout(
+                "Verification de votre compte",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Bienvenue sur MedFinder. Pour confirmer votre adresse email et activer votre compte, cliquez sur le bouton ci-dessous :
+                        </p>
+                        %s
+                        %s
+                        %s
+                        """
+                        .formatted(
+                                buildActionButton(verificationLink, "Verifier mon compte"),
+                                buildInfoCard("Pour votre securite, ce lien doit etre utilise des sa reception."),
+                                buildFallbackLink(verificationLink)
+                        )
+        );
+    }
+
+    // Construit le contenu HTML de l email de reinitialisation du mot de passe.
+    private String buildPasswordResetEmail(String resetLink) {
+        return buildEmailLayout(
+                "Reinitialisation de votre mot de passe",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Nous avons recu une demande de reinitialisation de votre mot de passe MedFinder.
+                        </p>
+                        <p style="margin:0 0 28px;font-size:16px;line-height:1.7;">
+                          Pour definir un nouveau mot de passe, cliquez sur le bouton ci-dessous :
+                        </p>
+                        %s
+                        %s
+                        %s
+                        """
+                        .formatted(
+                                buildActionButton(resetLink, "Reinitialiser mon mot de passe"),
+                                buildInfoCard("Ce lien est valable pendant <strong>24 heures</strong>. Si vous n'etes pas a l'origine de cette demande, vous pouvez ignorer cet email en toute securite."),
+                                buildFallbackLink(resetLink)
+                        )
+        );
     }
     // Envoie l email de credentials pour un compte cree par admin.
     public void sendAdminCreatedAccountEmail(
@@ -245,18 +328,79 @@ public class EmailService {
 
     // Construit le contenu HTML de l email envoye apres creation admin.
     private String buildAdminCreatedAccountEmail(String fullName, String email, String rawPassword) {
+        return buildEmailLayout(
+                "Votre compte MedFinder a ete cree",
+                """
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">Bonjour %s,</p>
+                        <p style="margin:0 0 16px;font-size:16px;line-height:1.7;">
+                          Un administrateur a cree votre compte MedFinder.
+                        </p>
+                        <div style="margin:0 0 24px;padding:18px;background:#f8fafc;border:1px solid #dbe7f0;border-radius:12px;">
+                          <p style="margin:0 0 10px;font-size:14px;line-height:1.7;color:#334155;"><strong>Email :</strong> %s</p>
+                          <p style="margin:0;font-size:14px;line-height:1.7;color:#334155;"><strong>Mot de passe :</strong> %s</p>
+                        </div>
+                        %s
+                        """
+                        .formatted(
+                                fullName,
+                                email,
+                                rawPassword,
+                                buildInfoCard("Nous vous recommandons de modifier votre mot de passe apres votre premiere connexion.")
+                        )
+        );
+    }
+
+    private String buildEmailLayout(String title, String content) {
         return """
                 <html>
-                <body style="font-family: Arial, sans-serif; color: #1f2937;">
-                    <h2>Votre compte MedFinder a ete cree</h2>
-                    <p>Bonjour %s,</p>
-                    <p>Un administrateur a cree votre compte.</p>
-                    <p><strong>Email :</strong> %s</p>
-                    <p><strong>Mot de passe :</strong> %s</p>
-                    <p>Vous pourrez modifier votre mot de passe apres connexion depuis vos parametres.</p>
-                </body>
+                  <body style="margin:0;padding:24px;background:#f3f7fb;font-family:Arial,sans-serif;color:#1f2937;">
+                    <table role="presentation" width="100%%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #dbe7f0;">
+                      <tr>
+                        <td style="padding:24px 32px;background:linear-gradient(135deg,#0ea5a4 0%%,#0f766e 100%%);color:#ffffff;">
+                          <p style="margin:0 0 8px;font-size:13px;letter-spacing:1.2px;text-transform:uppercase;opacity:0.9;">MedFinder</p>
+                          <h2 style="margin:0;font-size:28px;line-height:1.2;">%s</h2>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td style="padding:32px;">
+                          %s
+                        </td>
+                      </tr>
+                    </table>
+                  </body>
                 </html>
-                """.formatted(fullName, email, rawPassword);
+                """.formatted(title, content);
+    }
+
+    private String buildActionButton(String link, String label) {
+        return """
+                <p style="margin:0 0 28px;">
+                  <a href="%s" style="display:inline-block;padding:14px 24px;background:#0ea5a4;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:15px;">
+                    %s
+                  </a>
+                </p>
+                """.formatted(link, label);
+    }
+
+    private String buildInfoCard(String message) {
+        return """
+                <div style="margin:0 0 24px;padding:16px 18px;background:#f8fafc;border:1px solid #dbe7f0;border-radius:12px;">
+                  <p style="margin:0;font-size:14px;line-height:1.7;color:#475569;">
+                    %s
+                  </p>
+                </div>
+                """.formatted(message);
+    }
+
+    private String buildFallbackLink(String link) {
+        return """
+                <p style="margin:0;font-size:13px;line-height:1.7;color:#64748b;">
+                  Si le bouton ne fonctionne pas, copiez et collez ce lien dans votre navigateur :
+                </p>
+                <p style="margin:12px 0 0;font-size:13px;line-height:1.7;word-break:break-all;color:#0f766e;">
+                  %s
+                </p>
+                """.formatted(link);
     }
 }
 
