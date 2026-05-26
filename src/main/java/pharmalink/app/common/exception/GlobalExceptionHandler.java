@@ -1,15 +1,15 @@
 package pharmalink.app.common.exception;
 
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
-
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.stream.Collectors;
+import pharmalink.app.features.ocr.client.OcrClientException;
 
 /**convertir les exceptions en réponses HTTP propres*/
 @RestControllerAdvice
@@ -122,6 +122,21 @@ public class GlobalExceptionHandler {
                 "status", HttpStatus.BAD_REQUEST.value(),
                 "error", "Upload Too Large",
                 "message", "Un document depasse la taille maximale autorisee de 5 Mo"
+        ));
+    }
+
+    @ExceptionHandler(OcrClientException.class)
+    // Retourne une reponse 503 quand le traitement OCR ne peut pas aboutir.
+    public ResponseEntity<Map<String, Object>> handleOcrClient(OcrClientException ex) {
+        String message = ex.getMessage() != null && !ex.getMessage().isBlank()
+                ? ex.getMessage()
+                : "Impossible d'analyser l'ordonnance pour le moment.";
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
+                "timestamp", LocalDateTime.now(),
+                "status", HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "error", "OCR Service Unavailable",
+                "message", message
         ));
     }
 

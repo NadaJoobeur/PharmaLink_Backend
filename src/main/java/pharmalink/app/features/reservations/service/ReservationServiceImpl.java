@@ -28,13 +28,12 @@ import pharmalink.app.domain.comptes.model.Utilisateur;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
 import pharmalink.app.features.notifications.service.PatientNotificationWriter;
-import pharmalink.app.domain.notifications.model.NotificationPatient;
-import pharmalink.app.domain.notifications.model.TypeNotification;
 import pharmalink.app.domain.notifications.model.TypeNotificationPharmacie;
 import pharmalink.app.domain.notifications.repository.NotificationPatientRepository;
 import pharmalink.app.domain.notifications.repository.NotificationPharmacieRepository;
 import pharmalink.app.domain.ordonnances.model.Ordonnance;
 import pharmalink.app.domain.ordonnances.model.StatutOrdonnance;
+import pharmalink.app.domain.ordonnances.repository.OrdonnanceRepository;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
 import pharmalink.app.domain.reservations.model.LigneReservation;
@@ -64,6 +63,7 @@ public class ReservationServiceImpl implements ReservationService {
     private final PharmacieRepository pharmacieRepository;
     private final MedicamentRepository medicationRepository;
     private final StockRepository stockRepository;
+    private final OrdonnanceRepository ordonnanceRepository;
     private final ReservationMapper reservationMapper;
     private final CurrentUserService currentUserService;
     private final NotificationPatientRepository notificationRepository;
@@ -79,7 +79,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Cree une réservation pour le patient authentifie.
+    // Cree une reservation pour le patient authentifie.
     public ReservationResponse createReservation(CreerReservationRequest request) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
         Patient patient = exigerPatient(utilisateurConnecte);
@@ -96,8 +96,9 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setHasOrdonnance(hasOrdonnance);
         reservation.setStatus(StatutReservation.PENDING);
 
+        String ordonnanceId = normaliserVersNull(request.getOrdonnanceId());
         String ordonnanceImageUrl = normaliserVersNull(request.getOrdonnanceImageUrl());
-        validerPayloadOrdonnance(hasOrdonnance, ordonnanceImageUrl);
+        validerPayloadOrdonnance(hasOrdonnance, ordonnanceId, ordonnanceImageUrl);
 
         for (CreerReservationMedicamentRequest medicamentRequest : request.getMedicaments()) {
             Long medicamentId = parseIdentifiant(
@@ -113,23 +114,20 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         if (hasOrdonnance) {
-            Ordonnance ordonnance = new Ordonnance();
-            ordonnance.setPatient(patient);
-            ordonnance.setImageUrl(ordonnanceImageUrl);
-            ordonnance.setStatus(StatutOrdonnance.UPLOADED);
-            ordonnance.setReservation(reservation);
-            reservation.setOrdonnance(ordonnance);
+            if (ordonnanceId != null) {
+                lierOrdonnanceExistante(reservation, patient, ordonnanceId);
+            } else {
+                creerOrdonnanceDepuisImageUrl(reservation, patient, ordonnanceImageUrl);
+            }
         }
 
         Reservation reservationSauvegardee = reservationRepository.save(reservation);
 
-        // Le patient vient de créer la réservation lui-même : pas de push vers lui.
-        // Seule la pharmacie doit être alertée.
         notifierPharmacie(
                 reservationSauvegardee,
                 TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
-                "Nouvelle réservation",
-                "La réservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
+                "Nouvelle reservation",
+                "La reservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
         );
 
         return reservationMapper.toResponse(reservationSauvegardee);
@@ -162,7 +160,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional(readOnly = true)
-    // Retourne une réservation par identifiant selon le scope utilisateur.
+    // Retourne une reservation par identifiant selon le scope utilisateur.
     public ReservationResponse getReservationById(String reservationId) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
         Long idParse = parseIdentifiant(reservationId, "reservationId");
@@ -197,7 +195,7 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Met a jour le statut d une réservation avec impact stock.
+    // Met a jour le statut d une reservation avec impact stock.
     public ReservationResponse updateStatutReservation(
             String reservationId,
             MettreAJourStatutReservationRequest request
@@ -216,8 +214,6 @@ public class ReservationServiceImpl implements ReservationService {
         reservation.setStatus(nouveauStatut);
         Reservation reservationMiseAJour = reservationRepository.save(reservation);
 
-        // Notifier le patient uniquement si c'est la pharmacie ou le système qui agit.
-        // Si c'est le patient lui-même (ex : annulation), il n'a pas besoin d'un push pour sa propre action.
         if (utilisateurConnecte.getRole() != Role.PATIENT) {
             patientNotificationWriter.createReservationNotification(
                     reservationMiseAJour.getPatient(),
@@ -232,8 +228,8 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_ANNULEE,
-                    "Réservation annulée",
-                    "La réservation #" + reservationMiseAJour.getId() + " a été annulée par le patient."
+                    "Reservation annulee",
+                    "La reservation #" + reservationMiseAJour.getId() + " a ete annulee par le patient."
             );
         }
 
@@ -241,8 +237,8 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_EXPIREE,
-                    "Réservation expirée",
-                    "La réservation #" + reservationMiseAJour.getId() + " a expiré sans récupération."
+                    "Reservation expiree",
+                    "La reservation #" + reservationMiseAJour.getId() + " a expire sans recuperation."
             );
         }
         return reservationMapper.toResponse(reservationMiseAJour);
@@ -268,6 +264,33 @@ public class ReservationServiceImpl implements ReservationService {
         return expiredCount;
     }
 
+    // Lie une ordonnance deja creee a la reservation courante.
+    private void lierOrdonnanceExistante(Reservation reservation, Patient patient, String ordonnanceId) {
+        Long parsedOrdonnanceId = parseIdentifiant(ordonnanceId, "ordonnanceId");
+
+        Ordonnance ordonnance = ordonnanceRepository
+                .findByIdAndPatientIdWithDetails(parsedOrdonnanceId, patient.getId())
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Ordonnance introuvable avec l identifiant : " + ordonnanceId));
+
+        if (ordonnance.getReservation() != null) {
+            throw new BadRequestException("Cette ordonnance est deja liee a une reservation.");
+        }
+
+        ordonnance.setReservation(reservation);
+        reservation.setOrdonnance(ordonnance);
+    }
+
+    // Cree une ordonnance temporaire a partir d une image pour compatibilite.
+    private void creerOrdonnanceDepuisImageUrl(Reservation reservation, Patient patient, String ordonnanceImageUrl) {
+        Ordonnance ordonnance = new Ordonnance();
+        ordonnance.setPatient(patient);
+        ordonnance.setImageUrl(ordonnanceImageUrl);
+        ordonnance.setStatus(StatutOrdonnance.UPLOADED);
+        ordonnance.setReservation(reservation);
+        reservation.setOrdonnance(ordonnance);
+    }
+
     // Valide une transition selon le role.
     private void validerTransition(Role role, Reservation reservation, StatutReservation nouveauStatut) {
         if (role == Role.PATIENT) {
@@ -283,10 +306,9 @@ public class ReservationServiceImpl implements ReservationService {
             return;
         }
         throw new UnauthorizedException(
-                "Ce role n est pas autorise a modifier le statut d une réservation.");
+                "Ce role n est pas autorise a modifier le statut d une reservation.");
     }
 
-    // Valide la transition demandee par un patient.
     private void validerTransitionPatient(Reservation reservation, StatutReservation nouveauStatut) {
         if (!reservation.getStatus().peutTransitionnerVersPatient(nouveauStatut)) {
             throw new BadRequestException(
@@ -296,16 +318,14 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Valide la transition demandee par un administrateur.
     private void validerTransitionAdmin(Reservation reservation, StatutReservation nouveauStatut) {
         if (!reservation.getStatus().peutTransitionnerVersAdmin(nouveauStatut)) {
             throw new BadRequestException(
-                    "La réservation est déjà au statut '" + nouveauStatut.toApiValue() + "'."
+                    "La reservation est deja au statut '" + nouveauStatut.toApiValue() + "'."
             );
         }
     }
 
-    // Valide la transition demandee par le personnel pharmacie.
     private void validerTransitionStaff(Reservation reservation, StatutReservation nouveauStatut) {
         if (!reservation.getStatus().peutTransitionnerVersStaff(nouveauStatut)) {
             throw new BadRequestException(
@@ -315,7 +335,6 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Applique les champs metier lies au statut cible.
     private void appliquerChampsMetier(
             Reservation reservation,
             StatutReservation nouveauStatut,
@@ -341,13 +360,10 @@ public class ReservationServiceImpl implements ReservationService {
                 }
                 reservation.setRefusalReason(motifNormalise);
             }
-            default -> {
-                reservation.setRefusalReason(null);
-            }
+            default -> reservation.setRefusalReason(null);
         }
     }
 
-    // Applique l impact stock selon la transition demandee.
     private void appliquerImpactStock(
             Reservation reservation,
             StatutReservation ancienStatut,
@@ -366,12 +382,10 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Retourne vrai si le statut implique un stock déjà reserve ou sorti.
     private boolean statutReserveStock(StatutReservation statut) {
         return statut == StatutReservation.CONFIRMED || statut == StatutReservation.RETRIEVED;
     }
 
-    // Expire une réservation confirmee si son echeance est bien depassee.
     private boolean expirerReservationConfirmee(Long reservationId) {
         Reservation reservation = reservationRepository.findByIdWithDetailsForUpdate(reservationId)
                 .orElse(null);
@@ -404,13 +418,12 @@ public class ReservationServiceImpl implements ReservationService {
                 reservationExpiree,
                 TypeNotificationPharmacie.RESERVATION_EXPIREE,
                 "Reservation expiree",
-                "La réservation #" + reservationExpiree.getId() + " a expire sans récupération."
+                "La reservation #" + reservationExpiree.getId() + " a expire sans recuperation."
         );
 
         return true;
     }
 
-    // Decremente le stock exact des lignes reservees.
     private void decrementerStockPourReservation(Reservation reservation) {
         for (LigneReservation ligne : lignesTrieesParMedicamentId(reservation)) {
             Stock stock = trouverStockPourMiseAJour(reservation, ligne);
@@ -420,7 +433,6 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Restaure le stock exact des lignes reservees.
     private void restaurerStockPourReservation(Reservation reservation) {
         for (LigneReservation ligne : lignesTrieesParMedicamentId(reservation)) {
             Stock stock = trouverStockPourMiseAJour(reservation, ligne);
@@ -429,62 +441,56 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Retourne les lignes triees pour verrouiller les stocks dans un ordre stable.
     private List<LigneReservation> lignesTrieesParMedicamentId(Reservation reservation) {
         return reservation.getItems().stream()
                 .sorted(Comparator.comparing(ligne -> ligne.getMedicament().getId()))
                 .toList();
     }
 
-    // Trouve et verrouille le stock d une ligne reservee.
     private Stock trouverStockPourMiseAJour(Reservation reservation, LigneReservation ligne) {
         Long pharmacieId = reservation.getPharmacie().getId();
         Long medicamentId = ligne.getMedicament().getId();
 
         return stockRepository.findByPharmacieIdAndMedicamentIdForUpdate(pharmacieId, medicamentId)
                 .orElseThrow(() -> new ResourceNotFoundException(
-                        "Stock introuvable pour le médicament reserve : " + medicamentId));
+                        "Stock introuvable pour le medicament reserve : " + medicamentId));
     }
 
-    // Verifie que le stock peut couvrir la quantite reservee.
     private void validerQuantiteDisponible(Stock stock, LigneReservation ligne) {
         if (stock.getQuantite() < ligne.getQuantity()) {
             throw new BadRequestException(
-                    "Stock insuffisant pour confirmer le médicament '"
+                    "Stock insuffisant pour confirmer le medicament '"
                     + ligne.getMedicament().getNomCommercial() + "'.");
         }
     }
 
-    // Retourne un titre patient lisible selon le statut.
     private String construireTitreNotification(StatutReservation statut) {
         return switch (statut) {
-            case CONFIRMED -> "Réservation confirmée";
-            case REFUSED   -> "Réservation refusée";
-            case RETRIEVED -> "Médicaments récupérés";
-            case EXPIRED   -> "Réservation expirée";
-            case CANCELLED -> "Réservation annulée";
-            default        -> "Statut de réservation mis à jour";
+            case CONFIRMED -> "Reservation confirmee";
+            case REFUSED   -> "Reservation refusee";
+            case RETRIEVED -> "Medicaments recuperes";
+            case EXPIRED   -> "Reservation expiree";
+            case CANCELLED -> "Reservation annulee";
+            default        -> "Statut de reservation mis a jour";
         };
     }
 
-    // Construit le message patient selon le statut.
     private String construireMessageNotification(Reservation reservation, StatutReservation statut) {
         Long id = reservation.getId();
         return switch (statut) {
-            case CONFIRMED -> "Votre réservation #" + id + " a été confirmée par la pharmacie.";
+            case CONFIRMED -> "Votre reservation #" + id + " a ete confirmee par la pharmacie.";
             case REFUSED -> {
                 String motif = reservation.getRefusalReason();
-                String base = "Votre réservation #" + id + " a été refusée par la pharmacie.";
+                String base = "Votre reservation #" + id + " a ete refusee par la pharmacie.";
                 yield (motif != null && !motif.isBlank()) ? base + " Motif : " + motif : base;
             }
-            case RETRIEVED -> "Vous avez récupéré vos médicaments pour la réservation #" + id + ".";
-            case EXPIRED -> "Votre réservation #" + id + " a expiré.";
-            case CANCELLED -> "Votre réservation #" + id + " a été annulée.";
-            default -> "Le statut de votre réservation #" + id + " a été mis à jour.";
+            case RETRIEVED -> "Vous avez recupere vos medicaments pour la reservation #" + id + ".";
+            case EXPIRED -> "Votre reservation #" + id + " a expire.";
+            case CANCELLED -> "Votre reservation #" + id + " a ete annulee.";
+            default -> "Le statut de votre reservation #" + id + " a ete mis a jour.";
         };
     }
 
-    // Cree une notification pharmacie liee a la réservation.
     private void notifierPharmacie(
             Reservation reservation,
             TypeNotificationPharmacie type,
@@ -501,7 +507,6 @@ public class ReservationServiceImpl implements ReservationService {
         );
     }
 
-    // Trouve une réservation accessible selon le role connecte.
     private Reservation trouverReservationAccessible(
             Long reservationId,
             Utilisateur utilisateurConnecte,
@@ -533,11 +538,10 @@ public class ReservationServiceImpl implements ReservationService {
                             "Reservation introuvable : " + idBrut));
 
             default -> throw new UnauthorizedException(
-                    "Ce role n est pas autorise a acceder aux details d une réservation.");
+                    "Ce role n est pas autorise a acceder aux details d une reservation.");
         };
     }
 
-    // Charge une réservation accessible en posant le verrou des le debut.
     private Reservation trouverReservationAccessiblePourMiseAJour(
             Long reservationId,
             Utilisateur utilisateurConnecte,
@@ -573,7 +577,6 @@ public class ReservationServiceImpl implements ReservationService {
         };
     }
 
-    // Verifie que l utilisateur connecte est bien un patient.
     private Patient exigerPatient(Utilisateur utilisateurConnecte) {
         if (utilisateurConnecte.getRole() != Role.PATIENT
                 || !(utilisateurConnecte instanceof Patient patient)) {
@@ -582,7 +585,6 @@ public class ReservationServiceImpl implements ReservationService {
         return patient;
     }
 
-    // Resout l identifiant pharmacie de l employe connecte.
     private Long resoudrePharmacieId(Utilisateur utilisateurConnecte) {
         if (!(utilisateurConnecte instanceof EmployePharmacie employe)
                 || employe.getPharmacie() == null
@@ -593,7 +595,6 @@ public class ReservationServiceImpl implements ReservationService {
         return employe.getPharmacie().getId();
     }
 
-    // Exige la permission assistant pour les operations reservations.
     private void exigerPermissionAssistantSiNecessaire(
             Utilisateur utilisateurConnecte,
             PermissionAssistant permission
@@ -606,19 +607,17 @@ public class ReservationServiceImpl implements ReservationService {
                 "La permission assistant est requise pour la gestion des reservations.");
     }
 
-    // Valide la coherence hasOrdonnance et ordonnanceImageUrl.
-    private void validerPayloadOrdonnance(boolean hasOrdonnance, String ordonnanceImageUrl) {
-        if (hasOrdonnance && ordonnanceImageUrl == null) {
+    private void validerPayloadOrdonnance(boolean hasOrdonnance, String ordonnanceId, String ordonnanceImageUrl) {
+        if (hasOrdonnance && ordonnanceId == null && ordonnanceImageUrl == null) {
             throw new BadRequestException(
-                    "ordonnanceImageUrl est obligatoire lorsque hasOrdonnance=true.");
+                    "ordonnanceId ou ordonnanceImageUrl est obligatoire lorsque hasOrdonnance=true.");
         }
-        if (!hasOrdonnance && ordonnanceImageUrl != null) {
+        if (!hasOrdonnance && (ordonnanceId != null || ordonnanceImageUrl != null)) {
             throw new BadRequestException(
-                    "ordonnanceImageUrl doit etre absent lorsque hasOrdonnance=false.");
+                    "ordonnanceId et ordonnanceImageUrl doivent etre absents lorsque hasOrdonnance=false.");
         }
     }
 
-    // Parse et valide un identifiant texte en Long.
     private Long parseIdentifiant(String valeur, String nomChamp) {
         if (valeur == null || valeur.isBlank()) {
             throw new BadRequestException(nomChamp + " est obligatoire.");
@@ -630,7 +629,6 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Convertit une chaine vide en null.
     private String normaliserVersNull(String valeur) {
         if (valeur == null) {
             return null;
@@ -639,7 +637,6 @@ public class ReservationServiceImpl implements ReservationService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    // Resolves a persisted ordonnance path to a safe local file path within storage/ordonnances.
     private Path resolveOrdonnancePath(String storedImageUrl) {
         if (storedImageUrl == null || storedImageUrl.isBlank()) {
             throw new ResourceNotFoundException("Aucune ordonnance n'est disponible pour cette reservation.");
@@ -670,7 +667,6 @@ public class ReservationServiceImpl implements ReservationService {
         return ordonnancePath;
     }
 
-    // Builds a readable resource backed by the ordonnance file.
     private Resource buildOrdonnanceResource(Path ordonnancePath) {
         try {
             Resource resource = new UrlResource(ordonnancePath.toUri());
@@ -685,7 +681,6 @@ public class ReservationServiceImpl implements ReservationService {
         }
     }
 
-    // Detects the MIME type of the ordonnance image served to the frontend.
     private MediaType detectOrdonnanceMediaType(Path ordonnancePath) {
         try {
             String contentType = Files.probeContentType(ordonnancePath);
@@ -715,13 +710,12 @@ public class ReservationServiceImpl implements ReservationService {
 
     @Override
     @Transactional
-    // Supprime une réservation et restaure le stock si elle etait confirmee.
     public void deleteReservation(String reservationId) {
         Utilisateur utilisateurConnecte = currentUserService.getAuthenticatedUser();
 
         if (utilisateurConnecte.getRole() == Role.PATIENT) {
             throw new UnauthorizedException(
-                    "Un patient ne peut pas supprimer une réservation depuis cet endpoint.");
+                    "Un patient ne peut pas supprimer une reservation depuis cet endpoint.");
         }
 
         if (utilisateurConnecte.getRole() == Role.ASSISTANT) {
@@ -743,7 +737,6 @@ public class ReservationServiceImpl implements ReservationService {
         reservationRepository.delete(reservation);
     }
 
-    // Restaure le stock seulement si la réservation etait encore confirmee.
     private void restaurerStockAvantSuppressionSiNecessaire(Reservation reservation) {
         if (reservation.getStatus() == StatutReservation.CONFIRMED) {
             restaurerStockPourReservation(reservation);

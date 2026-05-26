@@ -4,10 +4,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,26 +23,32 @@ import pharmalink.app.domain.ordonnances.model.MedicamentExtrait;
 import pharmalink.app.domain.ordonnances.model.Ordonnance;
 import pharmalink.app.domain.ordonnances.model.StatutOrdonnance;
 import pharmalink.app.domain.ordonnances.repository.OrdonnanceRepository;
+import pharmalink.app.features.ocr.client.OcrClient;
+import pharmalink.app.features.ocr.client.OcrClientException;
+import pharmalink.app.features.ocr.dto.OcrExtractResponse;
+import pharmalink.app.features.ocr.dto.OcrMedicationItem;
 import pharmalink.app.features.ordonnances.dto.OrdonnanceResponse;
 import pharmalink.app.features.ordonnances.mapper.OrdonnanceMapper;
 import pharmalink.app.security.CurrentUserService;
 
 @Service
 @RequiredArgsConstructor
-// Implements ordonnance upload and extraction use cases.
+@Slf4j
+// Cette classe gere l'upload et l'extraction des ordonnances.
 public class OrdonnanceServiceImpl implements OrdonnanceService {
 
     private final OrdonnanceRepository ordonnanceRepository;
     private final MedicamentRepository medicationRepository;
     private final CurrentUserService currentUserService;
     private final OrdonnanceMapper ordonnanceMapper;
+    private final OcrClient ocrClient;
 
     @Value("${app.upload.dir:storage}")
     private String uploadBaseDirectory;
 
     @Override
     @Transactional
-// Creates an ordonnance from multipart payload with file or URL fallback.
+    // Cette methode cree une ordonnance a partir d'un fichier ou d'une URL.
     public OrdonnanceResponse createOrdonnance(MultipartFile imageFile, String imageUrl) {
         var patient = currentUserService.getAuthenticatedPatient();
         String resolvedImageUrl = resolveImageUrl(imageFile, imageUrl, patient.getId());
@@ -54,14 +64,14 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
 
     @Override
     @Transactional
-// Creates an ordonnance from URL-only request payload.
+    // Cette methode cree une ordonnance a partir d'une URL uniquement.
     public OrdonnanceResponse createOrdonnanceFromUrl(String imageUrl) {
         return createOrdonnance(null, imageUrl);
     }
 
     @Override
     @Transactional
-// Performs deterministic placeholder extraction for uploaded ordonnance.
+    // Cette methode lance la vraie extraction OCR pour une ordonnance du patient.
     public OrdonnanceResponse extract(String ordonnanceId) {
         var patient = currentUserService.getAuthenticatedPatient();
         Long parsedOrdonnanceId = parseIdentifier(ordonnanceId, "id");
@@ -71,50 +81,71 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 .orElseThrow(() -> new ResourceNotFoundException("Ordonnance not found with id: " + ordonnanceId));
 
         ordonnance.setStatus(StatutOrdonnance.PROCESSING);
+        ordonnance.setExtractedText(null);
+        ordonnance.getMedicamentExtraits().clear();
         ordonnanceRepository.save(ordonnance);
 
-        List<Medicament> candidates = medicationRepository.findAll()
-                .stream()
-                .limit(3)
-                .toList();
+        try {
+            Path imagePath = resolveStoredOrdonnancePath(ordonnance.getImageUrl());
+            byte[] imageBytes = readOrdonnanceBytes(imagePath);
+            String contentType = detectOrdonnanceContentType(imagePath);
 
-        ordonnance.getMedicamentExtraits().clear();
+            OcrExtractResponse ocrResponse = ocrClient.extractPrescription(
+                    imageBytes,
+                    imagePath.getFileName().toString(),
+                    contentType
+            );
 
-        if (candidates.isEmpty()) {
-            MedicamentExtrait extractedMedicament = new MedicamentExtrait();
-            extractedMedicament.setDetectedName("Unknown medication");
-            extractedMedicament.setDetectedDosage("N/A");
-            extractedMedicament.setConfidence(0.50D);
-            ordonnance.addMedicamentExtrait(extractedMedicament);
-            ordonnance.setExtractedText("No medication catalog found; extraction placeholder generated.");
-        } else {
-            StringBuilder extractedText = new StringBuilder("Detected medications: ");
+            for (OcrMedicationItem item : resolveOcrItems(ocrResponse)) {
+                String detectedName = normalizeTextValue(item.getName());
+                String detectedDosage = normalizeTextValue(item.getDosage());
 
-            for (Medicament candidate : candidates) {
+                if (detectedName == null) {
+                    continue;
+                }
+
                 MedicamentExtrait extractedMedicament = new MedicamentExtrait();
-                extractedMedicament.setMedicament(candidate);
-                extractedMedicament.setDetectedName(candidate.getNomCommercial());
-                extractedMedicament.setDetectedDosage(
-                        candidate.getUniteDosage() == null || candidate.getUniteDosage().isBlank()
-                                ? candidate.getDosage()
-                                : candidate.getDosage() + " " + candidate.getUniteDosage()
-                );
-                extractedMedicament.setConfidence(0.85D);
-                ordonnance.addMedicamentExtrait(extractedMedicament);
+                extractedMedicament.setDetectedName(detectedName);
+                extractedMedicament.setDetectedDosage(detectedDosage);
+                extractedMedicament.setConfidence(0D);
 
-                extractedText.append(candidate.getNomCommercial()).append("; ");
+                Medicament matchedMedication = findMedicationCandidate(detectedName);
+                extractedMedicament.setMedicament(matchedMedication);
+
+                ordonnance.addMedicamentExtrait(extractedMedicament);
             }
 
-            ordonnance.setExtractedText(extractedText.toString());
+            ordonnance.setExtractedText(buildExtractedText(ordonnance.getMedicamentExtraits()));
+            ordonnance.setStatus(StatutOrdonnance.PROCESSED);
+
+            Ordonnance savedOrdonnance = ordonnanceRepository.save(ordonnance);
+            return ordonnanceMapper.toResponse(savedOrdonnance);
+        } catch (OcrClientException exception) {
+            log.warn(
+                    "Echec OCR pour l'ordonnance {} du patient {}",
+                    ordonnance.getId(),
+                    patient.getId(),
+                    exception
+            );
+            markAsError(ordonnance);
+
+            throw new OcrClientException(
+                    "Impossible d'analyser l'ordonnance pour le moment. Verifiez la lisibilite de l'image puis reessayez.",
+                    exception
+            );
+        } catch (RuntimeException exception) {
+            log.error(
+                    "Echec inattendu pendant l'extraction de l'ordonnance {} du patient {}",
+                    ordonnance.getId(),
+                    patient.getId(),
+                    exception
+            );
+            markAsError(ordonnance);
+            throw exception;
         }
-
-        ordonnance.setStatus(StatutOrdonnance.PROCESSED);
-        Ordonnance savedOrdonnance = ordonnanceRepository.save(ordonnance);
-
-        return ordonnanceMapper.toResponse(savedOrdonnance);
     }
 
-// Resolves image URL from file storage or provided direct URL.
+    // Cette methode resout l'image d'entree a persister.
     private String resolveImageUrl(MultipartFile imageFile, String imageUrl, Long patientId) {
         boolean hasFile = imageFile != null && !imageFile.isEmpty();
         boolean hasImageUrl = imageUrl != null && !imageUrl.isBlank();
@@ -130,7 +161,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         return imageUrl.trim();
     }
 
-// Stores multipart file under storage and returns persisted file path.
+    // Cette methode stocke le fichier image dans le dossier ordonnances.
     private String storeImageFile(MultipartFile imageFile, Long patientId) {
         String originalFilename = imageFile.getOriginalFilename();
         String extension = extractExtension(originalFilename);
@@ -151,7 +182,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
                 .replace("\\", "/");
     }
 
-// Extracts original file extension for storage naming.
+    // Cette methode extrait l'extension du nom de fichier.
     private String extractExtension(String filename) {
         if (filename == null || !filename.contains(".")) {
             return ".bin";
@@ -160,7 +191,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         return filename.substring(filename.lastIndexOf('.'));
     }
 
-// Parses numeric id values passed as path variables.
+    // Cette methode convertit un identifiant texte en Long.
     private Long parseIdentifier(String value, String fieldName) {
         if (value == null || value.isBlank()) {
             throw new BadRequestException(fieldName + " is required");
@@ -172,6 +203,153 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
             throw new BadRequestException(fieldName + " must be a valid numeric identifier");
         }
     }
+
+    // Cette methode resout le chemin local de l'image stockee.
+    private Path resolveStoredOrdonnancePath(String storedImageUrl) {
+        if (storedImageUrl == null || storedImageUrl.isBlank()) {
+            throw new ResourceNotFoundException("Aucune image d'ordonnance n'est disponible.");
+        }
+
+        String normalized = storedImageUrl.trim().replace("\\", "/");
+
+        if (normalized.startsWith("http://") || normalized.startsWith("https://")) {
+            throw new BadRequestException("Les ordonnances distantes ne sont pas supportees.");
+        }
+
+        if (normalized.startsWith("/uploads/")) {
+            normalized = normalized.substring("/uploads/".length());
+        } else if (normalized.startsWith("uploads/")) {
+            normalized = normalized.substring("uploads/".length());
+        } else if (normalized.startsWith("storage/")) {
+            normalized = normalized.substring("storage/".length());
+        }
+
+        Path uploadRoot = Paths.get(uploadBaseDirectory).toAbsolutePath().normalize();
+        Path ordonnancesRoot = uploadRoot.resolve("ordonnances").normalize();
+        Path ordonnancePath = uploadRoot.resolve(normalized).normalize();
+
+        if (!ordonnancePath.startsWith(ordonnancesRoot)) {
+            throw new BadRequestException("Chemin d'ordonnance invalide.");
+        }
+
+        if (Files.notExists(ordonnancePath) || !Files.isRegularFile(ordonnancePath)) {
+            throw new ResourceNotFoundException("Le fichier d'ordonnance est introuvable.");
+        }
+
+        return ordonnancePath;
+    }
+
+    // Cette methode lit le contenu binaire de l'image.
+    private byte[] readOrdonnanceBytes(Path imagePath) {
+        try {
+            return Files.readAllBytes(imagePath);
+        } catch (IOException exception) {
+            throw new BadRequestException("Impossible de lire le fichier d'ordonnance.");
+        }
+    }
+
+    // Cette methode detecte le type MIME de l'image stockee.
+    private String detectOrdonnanceContentType(Path imagePath) {
+        try {
+            String contentType = Files.probeContentType(imagePath);
+
+            if (contentType != null && !contentType.isBlank()) {
+                return contentType;
+            }
+        } catch (IOException ignored) {
+        }
+
+        String filename = imagePath.getFileName().toString().toLowerCase(Locale.ROOT);
+
+        if (filename.endsWith(".png")) {
+            return MediaType.IMAGE_PNG_VALUE;
+        }
+
+        if (filename.endsWith(".webp")) {
+            return "image/webp";
+        }
+
+        if (filename.endsWith(".gif")) {
+            return MediaType.IMAGE_GIF_VALUE;
+        }
+
+        return MediaType.IMAGE_JPEG_VALUE;
+    }
+
+    // Cette methode reconstruit un texte simple a partir des lignes OCR.
+    private String buildExtractedText(List<MedicamentExtrait> extractedMedications) {
+        return extractedMedications.stream()
+                .map(item -> {
+                    String dosage = item.getDetectedDosage();
+                    if (dosage == null || dosage.isBlank()) {
+                        return item.getDetectedName();
+                    }
+                    return item.getDetectedName() + " " + dosage.trim();
+                })
+                .filter(value -> value != null && !value.isBlank())
+                .reduce((left, right) -> left + " | " + right)
+                .orElse("");
+    }
+
+    // Cette methode tente un matching exact minimal sur le nom commercial.
+    private Medicament findMedicationCandidate(String detectedName) {
+        String normalizedDetectedName = normalizeMedicationKey(detectedName);
+
+        if (normalizedDetectedName == null) {
+            return null;
+        }
+
+        return medicationRepository.findAll()
+                .stream()
+                .filter(medication -> normalizedDetectedName.equals(
+                        normalizeMedicationKey(medication.getNomCommercial())
+                ))
+                .findFirst()
+                .orElse(null);
+    }
+
+    // Cette methode normalise une valeur texte simple.
+    private String normalizeTextValue(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String trimmed = value.trim();
+        return trimmed.isBlank() ? null : trimmed;
+    }
+
+    // Cette methode normalise un nom pour comparaison.
+    private String normalizeMedicationKey(String value) {
+        String normalized = normalizeTextValue(value);
+
+        if (normalized == null) {
+            return null;
+        }
+
+        String withoutAccents = Normalizer.normalize(normalized, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "");
+
+        return withoutAccents
+                .toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9 ]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    // Cette methode rend la reponse OCR safe meme si le corps est partiel.
+    private List<OcrMedicationItem> resolveOcrItems(OcrExtractResponse ocrResponse) {
+        if (ocrResponse == null) {
+            throw new OcrClientException("Le service OCR a retourne une reponse vide.");
+        }
+
+        return ocrResponse.getMedications() == null ? List.of() : ocrResponse.getMedications();
+    }
+
+    // Cette methode marque proprement l'ordonnance en erreur.
+    private void markAsError(Ordonnance ordonnance) {
+        ordonnance.setStatus(StatutOrdonnance.ERROR);
+        ordonnance.setExtractedText(null);
+        ordonnance.getMedicamentExtraits().clear();
+        ordonnanceRepository.save(ordonnance);
+    }
 }
-
-

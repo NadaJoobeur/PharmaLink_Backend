@@ -25,7 +25,7 @@ public class CreerReservationRequest {
 
     private Boolean hasOrdonnance;
 
+    private String ordonnanceId;
+
     private String ordonnanceImageUrl;
 }
-
-
