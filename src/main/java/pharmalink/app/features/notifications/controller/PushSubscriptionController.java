@@ -15,7 +15,9 @@ import org.springframework.web.bind.annotation.RestController;
 import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.notifications.dto.CreatePushSubscriptionRequest;
 import pharmalink.app.features.notifications.dto.DeletePushSubscriptionRequest;
+import pharmalink.app.features.notifications.dto.PushPreferencesResponse;
 import pharmalink.app.features.notifications.dto.PushSubscriptionResponse;
+import pharmalink.app.features.notifications.dto.UpdatePushPreferencesRequest;
 import pharmalink.app.features.notifications.service.PushSubscriptionService;
 
 @RestController
@@ -39,6 +41,20 @@ public class PushSubscriptionController {
     // Returns push subscriptions linked to the authenticated user.
     public ResponseEntity<List<PushSubscriptionResponse>> getMySubscriptions() {
         return ResponseEntity.ok(pushSubscriptionService.getCurrentUserSubscriptions());
+    }
+
+    @GetMapping("/preferences")
+    // Returns the database-backed push preference state of the authenticated user.
+    public ResponseEntity<PushPreferencesResponse> getMyPreferences() {
+        return ResponseEntity.ok(pushSubscriptionService.getCurrentUserPreferences());
+    }
+
+    @PatchMapping("/preferences")
+    // Updates the database-backed push preference state of the authenticated user.
+    public ResponseEntity<PushPreferencesResponse> updateMyPreferences(
+            @RequestBody UpdatePushPreferencesRequest request
+    ) {
+        return ResponseEntity.ok(pushSubscriptionService.updateCurrentUserPreferences(request));
     }
 
     @PatchMapping("/disable")

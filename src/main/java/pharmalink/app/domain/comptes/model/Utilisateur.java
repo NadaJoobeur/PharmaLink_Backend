@@ -53,6 +53,12 @@ public abstract class Utilisateur {
     @Column(nullable = false)
     private Role role;
 
+    @Column(name = "push_notifications_enabled", nullable = false)
+    private Boolean pushNotificationsEnabled = Boolean.FALSE;
+
+    @Column(name = "push_notifications_prompt_dismissed", nullable = false)
+    private Boolean pushNotificationsPromptDismissed = Boolean.FALSE;
+
     // ── Gestion du changement de role temporaire ──────────────────────────────
     // Role d origine avant un changement temporaire (null si role definitif).
     @Enumerated(EnumType.STRING)
@@ -92,5 +98,11 @@ public abstract class Utilisateur {
     // Initialise la date d inscription avant la premiere persistence.
     private void prePersist() {
         this.dateInscription = LocalDateTime.now();
+        if (this.pushNotificationsEnabled == null) {
+            this.pushNotificationsEnabled = Boolean.FALSE;
+        }
+        if (this.pushNotificationsPromptDismissed == null) {
+            this.pushNotificationsPromptDismissed = Boolean.FALSE;
+        }
     }
 }

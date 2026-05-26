@@ -10,12 +10,15 @@ import pharmalink.app.common.exception.BadRequestException;
 import pharmalink.app.common.exception.UnauthorizedException;
 import pharmalink.app.domain.comptes.model.Role;
 import pharmalink.app.domain.comptes.model.Utilisateur;
+import pharmalink.app.domain.comptes.repository.UtilisateurRepository;
 import pharmalink.app.domain.notifications.model.PushSubscription;
 import pharmalink.app.domain.notifications.repository.PushSubscriptionRepository;
 import pharmalink.app.features.auth.dto.MessageResponse;
 import pharmalink.app.features.notifications.dto.CreatePushSubscriptionRequest;
 import pharmalink.app.features.notifications.dto.DeletePushSubscriptionRequest;
+import pharmalink.app.features.notifications.dto.PushPreferencesResponse;
 import pharmalink.app.features.notifications.dto.PushSubscriptionResponse;
+import pharmalink.app.features.notifications.dto.UpdatePushPreferencesRequest;
 import pharmalink.app.security.CurrentUserService;
 
 @Service
@@ -25,6 +28,7 @@ import pharmalink.app.security.CurrentUserService;
 public class PushSubscriptionServiceImpl implements PushSubscriptionService {
 
     private final PushSubscriptionRepository pushSubscriptionRepository;
+    private final UtilisateurRepository utilisateurRepository;
     private final CurrentUserService currentUserService;
 
     @Override
@@ -54,6 +58,9 @@ public class PushSubscriptionServiceImpl implements PushSubscriptionService {
         subscription.setLastSeenAt(LocalDateTime.now());
 
         PushSubscription savedSubscription = pushSubscriptionRepository.save(subscription);
+        utilisateur.setPushNotificationsEnabled(Boolean.TRUE);
+        utilisateur.setPushNotificationsPromptDismissed(Boolean.FALSE);
+        utilisateurRepository.save(utilisateur);
 
         log.info(
                 "Push subscription {} for userId={} role={} endpoint={}",
@@ -78,6 +85,55 @@ public class PushSubscriptionServiceImpl implements PushSubscriptionService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    // Returns the persisted push preference state of the authenticated user.
+    public PushPreferencesResponse getCurrentUserPreferences() {
+        Utilisateur utilisateur = currentUserService.getAuthenticatedUser();
+        requireSupportedRole(utilisateur.getRole());
+        return toPreferencesResponse(utilisateur);
+    }
+
+    @Override
+    @Transactional
+    // Updates the persisted push preference state of the authenticated user.
+    public PushPreferencesResponse updateCurrentUserPreferences(UpdatePushPreferencesRequest request) {
+        Utilisateur utilisateur = currentUserService.getAuthenticatedUser();
+        requireSupportedRole(utilisateur.getRole());
+
+        if (request == null) {
+            throw new BadRequestException("At least one push preference field is required");
+        }
+
+        boolean changed = false;
+
+        if (request.getEnabled() != null) {
+            utilisateur.setPushNotificationsEnabled(request.getEnabled());
+            changed = true;
+        }
+
+        if (request.getPromptDismissed() != null) {
+            utilisateur.setPushNotificationsPromptDismissed(request.getPromptDismissed());
+            changed = true;
+        }
+
+        if (!changed) {
+            throw new BadRequestException("At least one push preference field is required");
+        }
+
+        Utilisateur savedUser = utilisateurRepository.save(utilisateur);
+
+        log.info(
+                "Push preferences updated for userId={} role={} enabled={} promptDismissed={}",
+                savedUser.getId(),
+                savedUser.getRole().name(),
+                savedUser.getPushNotificationsEnabled(),
+                savedUser.getPushNotificationsPromptDismissed()
+        );
+
+        return toPreferencesResponse(savedUser);
     }
 
     @Override
@@ -171,6 +227,14 @@ public class PushSubscriptionServiceImpl implements PushSubscriptionService {
                 .createdAt(subscription.getCreatedAt())
                 .updatedAt(subscription.getUpdatedAt())
                 .lastSeenAt(subscription.getLastSeenAt())
+                .build();
+    }
+
+    // Maps persisted user push preferences to the API response shape.
+    private PushPreferencesResponse toPreferencesResponse(Utilisateur utilisateur) {
+        return PushPreferencesResponse.builder()
+                .enabled(Boolean.TRUE.equals(utilisateur.getPushNotificationsEnabled()))
+                .promptDismissed(Boolean.TRUE.equals(utilisateur.getPushNotificationsPromptDismissed()))
                 .build();
     }
 }
