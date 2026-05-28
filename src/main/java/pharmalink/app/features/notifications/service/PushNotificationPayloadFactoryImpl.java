@@ -77,21 +77,25 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
         }
     }
 
-    // Resolves the patient click target from the current patient routes.
+    // Resolves the patient click target to the exact notification detail when possible.
     private String resolvePatientTargetUrl(NotificationResponse notification) {
         if ("RESERVATION".equals(notification.getType()) && notification.getReservationId() != null) {
             return "/patient/reservation/" + notification.getReservationId();
         }
 
-        // ALERT (reclamation status update) — navigate to the notifications page.
-        if ("ALERT".equals(notification.getType())) {
-            return PATIENT_NOTIFICATIONS_URL;
+        // ALERT (reclamation status update) — open the highlighted claim when possible.
+        if ("ALERT".equals(notification.getType()) && notification.getReservationId() != null) {
+            return "/patient/submit-claim?history=open&highlight=" + notification.getReservationId();
+        }
+
+        if (notification.getId() != null) {
+            return PATIENT_NOTIFICATIONS_URL + "?notificationId=" + notification.getId();
         }
 
         return PATIENT_NOTIFICATIONS_URL;
     }
 
-    // Resolves the pharmacy click target from the current pharmacy routes.
+    // Resolves the pharmacy click target to the exact notification detail when possible.
     private String resolvePharmacyTargetUrl(NotificationResponse notification) {
         String type = notification.getType();
 
@@ -103,9 +107,13 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
             return PHARMACY_STOCK_URL;
         }
 
-        // RECLAMATION — navigate to the notifications page for pharmacy staff.
-        if (type != null && PHARMACY_RECLAMATION_TYPES.contains(type)) {
-            return PHARMACY_NOTIFICATIONS_URL;
+        // RECLAMATION — open the highlighted claim when possible.
+        if (type != null && PHARMACY_RECLAMATION_TYPES.contains(type) && notification.getReservationId() != null) {
+            return "/pharmacy/reclamations?history=open&highlight=" + notification.getReservationId();
+        }
+
+        if (notification.getId() != null) {
+            return PHARMACY_NOTIFICATIONS_URL + "?notificationId=" + notification.getId();
         }
 
         return PHARMACY_NOTIFICATIONS_URL;
