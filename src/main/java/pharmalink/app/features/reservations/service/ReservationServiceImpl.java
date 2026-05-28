@@ -5,10 +5,12 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.format.DateTimeFormatter;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -54,6 +56,9 @@ import pharmalink.app.security.CurrentUserService;
 @RequiredArgsConstructor
 // Implemente le cycle de vie des reservations avec impact stock.
 public class ReservationServiceImpl implements ReservationService {
+    private static final DateTimeFormatter DATE_HEURE_NOTIFICATION =
+            DateTimeFormatter.ofPattern("dd/MM/yyyy 'à' HH:mm", Locale.FRENCH);
+
 
     @Value("${app.upload.dir:storage}")
     private String uploadDir;
@@ -126,8 +131,8 @@ public class ReservationServiceImpl implements ReservationService {
         notifierPharmacie(
                 reservationSauvegardee,
                 TypeNotificationPharmacie.RESERVATION_EN_ATTENTE,
-                "Nouvelle reservation",
-                "La reservation #" + reservationSauvegardee.getId() + " est en attente de votre confirmation."
+                "Nouvelle réservation en attente",
+                construireMessageReservationEnAttentePharmacie(reservationSauvegardee)
         );
 
         return reservationMapper.toResponse(reservationSauvegardee);
@@ -228,8 +233,9 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_ANNULEE,
-                    "Reservation annulee",
-                    "La reservation #" + reservationMiseAJour.getId() + " a ete annulee par le patient."
+                    "Réservation annulée",
+                    "La réservation #" + reservationMiseAJour.getId()
+                            + " a été annulée par le patient. Le stock réservé est de nouveau disponible."
             );
         }
 
@@ -237,8 +243,9 @@ public class ReservationServiceImpl implements ReservationService {
             notifierPharmacie(
                     reservationMiseAJour,
                     TypeNotificationPharmacie.RESERVATION_EXPIREE,
-                    "Reservation expiree",
-                    "La reservation #" + reservationMiseAJour.getId() + " a expire sans recuperation."
+                    "Réservation expirée",
+                    "La réservation #" + reservationMiseAJour.getId()
+                            + " a expiré sans retrait du patient. Le stock concerné est de nouveau disponible."
             );
         }
         return reservationMapper.toResponse(reservationMiseAJour);
@@ -417,8 +424,9 @@ public class ReservationServiceImpl implements ReservationService {
         notifierPharmacie(
                 reservationExpiree,
                 TypeNotificationPharmacie.RESERVATION_EXPIREE,
-                "Reservation expiree",
-                "La reservation #" + reservationExpiree.getId() + " a expire sans recuperation."
+                "Réservation expirée",
+                "La réservation #" + reservationExpiree.getId()
+                        + " a expiré sans retrait du patient. Le stock concerné est de nouveau disponible."
         );
 
         return true;
@@ -466,29 +474,65 @@ public class ReservationServiceImpl implements ReservationService {
 
     private String construireTitreNotification(StatutReservation statut) {
         return switch (statut) {
-            case CONFIRMED -> "Reservation confirmee";
-            case REFUSED   -> "Reservation refusee";
-            case RETRIEVED -> "Medicaments recuperes";
-            case EXPIRED   -> "Reservation expiree";
-            case CANCELLED -> "Reservation annulee";
-            default        -> "Statut de reservation mis a jour";
+            case CONFIRMED -> "Réservation confirmée";
+            case REFUSED   -> "Réservation refusée";
+            case RETRIEVED -> "Médicaments récupérés";
+            case EXPIRED   -> "Réservation expirée";
+            case CANCELLED -> "Réservation annulée";
+            default        -> "Statut de réservation mis à jour";
         };
     }
 
     private String construireMessageNotification(Reservation reservation, StatutReservation statut) {
         Long id = reservation.getId();
+        String nomPharmacie = reservation.getPharmacie() != null ? reservation.getPharmacie().getNom() : "la pharmacie";
         return switch (statut) {
-            case CONFIRMED -> "Votre reservation #" + id + " a ete confirmee par la pharmacie.";
+            case CONFIRMED -> {
+                String base = "Votre réservation #" + id + " auprès de " + nomPharmacie
+                        + " a été confirmée.";
+                yield reservation.getExpiresAt() != null
+                        ? base + " Merci de récupérer vos médicaments avant le "
+                        + DATE_HEURE_NOTIFICATION.format(reservation.getExpiresAt()) + "."
+                        : base + " Vous pouvez maintenant récupérer vos médicaments.";
+            }
             case REFUSED -> {
                 String motif = reservation.getRefusalReason();
-                String base = "Votre reservation #" + id + " a ete refusee par la pharmacie.";
-                yield (motif != null && !motif.isBlank()) ? base + " Motif : " + motif : base;
+                String base = "Votre réservation #" + id + " auprès de " + nomPharmacie
+                        + " a été refusée.";
+                yield (motif != null && !motif.isBlank())
+                        ? base + " Motif communiqué : " + motif
+                        : base + " Consultez le détail pour vérifier les prochaines étapes.";
             }
-            case RETRIEVED -> "Vous avez recupere vos medicaments pour la reservation #" + id + ".";
-            case EXPIRED -> "Votre reservation #" + id + " a expire.";
-            case CANCELLED -> "Votre reservation #" + id + " a ete annulee.";
-            default -> "Le statut de votre reservation #" + id + " a ete mis a jour.";
+            case RETRIEVED -> "Votre réservation #" + id + " auprès de " + nomPharmacie
+                    + " a été marquée comme récupérée.";
+            case EXPIRED -> "Votre réservation #" + id + " auprès de " + nomPharmacie
+                    + " a expiré, car elle n'a pas été récupérée à temps.";
+            case CANCELLED -> "Votre réservation #" + id + " auprès de " + nomPharmacie
+                    + " a bien été annulée.";
+            default -> "Le statut de votre réservation #" + id + " a été mis à jour.";
         };
+    }
+
+    // Construit un message pharmacie plus explicite pour une nouvelle réservation.
+    private String construireMessageReservationEnAttentePharmacie(Reservation reservation) {
+        String patientNom = construireNomComplet(
+                reservation.getPatient() != null ? reservation.getPatient().getPrenom() : null,
+                reservation.getPatient() != null ? reservation.getPatient().getNom() : null
+        );
+        int nombreMedicaments = reservation.getItems() != null ? reservation.getItems().size() : 0;
+
+        return "La réservation #" + reservation.getId()
+                + " de " + patientNom
+                + " est en attente de confirmation"
+                + (nombreMedicaments > 0 ? " pour " + nombreMedicaments + " médicament(s)." : ".")
+                + " Vérifiez la demande et mettez à jour son statut.";
+    }
+
+    // Assemble un nom lisible en ignorant les parties absentes.
+    private String construireNomComplet(String prenom, String nom) {
+        String nomComplet = ((prenom == null ? "" : prenom.trim()) + " "
+                + (nom == null ? "" : nom.trim())).trim();
+        return nomComplet.isBlank() ? "le patient" : nomComplet;
     }
 
     private void notifierPharmacie(
