@@ -1,11 +1,9 @@
 package pharmalink.app.features.stock.service;
 
 import java.util.List;
-
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import lombok.RequiredArgsConstructor;
 import pharmalink.app.common.exception.ConflictException;
 import pharmalink.app.common.exception.ResourceNotFoundException;
 import pharmalink.app.domain.medicaments.model.FormeMedicament;
@@ -33,7 +31,7 @@ public class StockServiceImpl implements StockService {
     private final MedicamentRepository medicamentRepository;
     private final PharmacieRepository pharmacieRepository;
     private final StockMapper stockMapper;
-    // Service interne — crée les notifications pharmacie sans exposer de contrôleur dédié.
+    // Service interne qui crée les notifications pharmacie sans contrôleur dédié.
     private final NotificationPharmacieService notificationPharmacieService;
 
     @Override
@@ -138,63 +136,65 @@ public class StockServiceImpl implements StockService {
         stockRepository.delete(stock);
     }
 
-    // -------------------------------------------------------------------------
-    // Notifications stock
-    // -------------------------------------------------------------------------
-
-    // Crée une notification STOCK_RUPTURE ou STOCK_FAIBLE si le seuil est atteint.
+    // Crée une notification stock plus explicite dès qu'un seuil critique est atteint.
     private void verifierEtNotifierStock(Stock stock) {
-        int        quantite  = stock.getQuantite();
-        int        seuil     = stock.getSeuilAlerte();
-        Medicament med       = stock.getMedicament();
-        String     nom       = med.getNomCommercial();
-        // Valeurs optionnelles — remplacées par "—" si absentes pour un affichage propre.
-        String     dci       = med.getDci()          != null ? med.getDci()                    : "—";
-        String     labo      = med.getLaboratoire()  != null ? med.getLaboratoire()            : "—";
-        String     forme     = med.getForme()        != null ? med.getForme().name()           : "—";
-        String     dosage    = construireDosage(med.getDosage(), med.getUniteDosage());
-        String     prix      = stock.getPrixVente()  != null ? stock.getPrixVente().toPlainString() : "—";
-        Pharmacie  pharmacie = stock.getPharmacie();
+        int quantite = stock.getQuantite();
+        int seuil = stock.getSeuilAlerte();
+        Medicament medicament = stock.getMedicament();
+        String nom = medicament.getNomCommercial();
+        String dci = medicament.getDci() != null ? medicament.getDci() : "—";
+        String laboratoire = medicament.getLaboratoire() != null ? medicament.getLaboratoire() : "—";
+        String forme = medicament.getForme() != null ? medicament.getForme().name() : "—";
+        String dosage = construireDosage(medicament.getDosage(), medicament.getUniteDosage());
+        String prix = stock.getPrixVente() != null ? stock.getPrixVente().toPlainString() : "—";
+        Pharmacie pharmacie = stock.getPharmacie();
 
-        // Format structuré lu par parseStockDetails() côté frontend.
-        // Chaque paire CLÉ:valeur est séparée par "|" — les ":" dans les valeurs sont exclus.
-        String details = "Nom:"        + nom
-                + "|DCI:"              + dci
-                + "|Laboratoire:"      + labo
-                + "|Forme:"            + forme
-                + "|Dosage:"           + dosage
-                + "|Prix:"             + prix
-                + "|Quantité:"         + quantite
-                + "|Seuil:"            + seuil;
+        String details = "Nom:" + nom
+                + "|DCI:" + dci
+                + "|Laboratoire:" + laboratoire
+                + "|Forme:" + forme
+                + "|Dosage:" + dosage
+                + "|Prix:" + prix
+                + "|Quantité:" + quantite
+                + "|Seuil:" + seuil;
 
         if (quantite == 0) {
             notificationPharmacieService.creerNotification(
                     pharmacie,
                     TypeNotificationPharmacie.STOCK_RUPTURE,
                     "Rupture de stock",
-                    "Le médicament " + nom + " est en rupture de stock.",
+                    "Le médicament " + nom
+                            + " est en rupture de stock. Réapprovisionnez-le pour éviter les demandes non traitées.",
                     details,
                     stock.getId()
             );
-        } else if (quantite <= seuil) {
+            return;
+        }
+
+        if (quantite <= seuil) {
             notificationPharmacieService.creerNotification(
                     pharmacie,
                     TypeNotificationPharmacie.STOCK_FAIBLE,
                     "Stock faible",
-                    "Le stock de " + nom + " est faible.",
+                    "Le stock du médicament " + nom
+                            + " est faible (" + quantite + " unité(s) restantes pour un seuil d'alerte de "
+                            + seuil + "). Pensez à le réapprovisionner.",
                     details,
                     stock.getId()
             );
         }
-}
-    // -------------------------------------------------------------------------
-    // Helpers partagés
-    // -------------------------------------------------------------------------
+    }
 
-    // Assemble le dosage et son unité en une chaîne lisible (ex : "500 mg").
+    // Assemble le dosage et son unité en une chaîne lisible.
     private String construireDosage(String dosage, String uniteDosage) {
-        if (dosage == null || dosage.isBlank()) return "—";
-        if (uniteDosage == null || uniteDosage.isBlank()) return dosage.trim();
+        if (dosage == null || dosage.isBlank()) {
+            return "—";
+        }
+
+        if (uniteDosage == null || uniteDosage.isBlank()) {
+            return dosage.trim();
+        }
+
         return dosage.trim() + " " + uniteDosage.trim();
     }
 
@@ -214,7 +214,7 @@ public class StockServiceImpl implements StockService {
                 ));
     }
 
-    // Retourne un médicament existant ou crée une nouvelle référence si elle n'existe pas.
+    // Retourne un médicament existant ou crée une nouvelle référence si nécessaire.
     private Medicament findOrCreateMedicament(
             String nomCommercial,
             String dci,

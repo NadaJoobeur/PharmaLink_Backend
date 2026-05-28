@@ -363,11 +363,12 @@ public class ReclamationServiceImpl implements ReclamationService {
     NotificationUtilisateur notification = new NotificationUtilisateur();
     notification.setUtilisateur(owner);
     notification.setType(TypeNotification.ALERT);
-    notification.setTitle("Réponse admin reçue");
+    notification.setTitle("Réponse de l'administration reçue");
     notification.setMessage(
-            "La réclamation #" + reclamation.getId()
-                    + " (" + claimTypeLabel + ")"
-                    + " est maintenant " + statusLabel + "."
+            "Une réponse a été ajoutée à votre réclamation #"
+                    + reclamation.getId()
+                    + " (" + claimTypeLabel + "). Nouveau statut : "
+                    + statusLabel + "."
     );
     notification.setReservationId(reclamation.getId());
     notification.setRead(false);
@@ -405,7 +406,7 @@ public class ReclamationServiceImpl implements ReclamationService {
         case RESERVATION_QUEUE       -> "Flux des réservations";
         case ASSISTANT_ACCESS        -> "Accès assistant bloqué";
         case NOTIFICATION_BUG        -> "Notifications incorrectes";
-        case CATALOGUE_UPDATE        -> "Mise à jour catalogue";
+        case CATALOGUE_UPDATE        -> "Mise à jour du catalogue";
         case COMPTE_PHARMACIE        -> "Compte pharmacie";
         case AUTRE                   -> "Autre";
     };
