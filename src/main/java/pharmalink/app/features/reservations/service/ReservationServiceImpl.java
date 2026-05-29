@@ -194,7 +194,7 @@ public class ReservationServiceImpl implements ReservationService {
         return new ReservationOrdonnanceContent(
                 buildOrdonnanceResource(ordonnancePath),
                 detectOrdonnanceMediaType(ordonnancePath),
-                ordonnancePath.getFileName().toString()
+                buildOrdonnanceFileName(reservation.getId(), ordonnancePath)
         );
     }
 
@@ -750,6 +750,14 @@ public class ReservationServiceImpl implements ReservationService {
         }
 
         return MediaType.IMAGE_JPEG;
+    }
+
+    private String buildOrdonnanceFileName(Long reservationId, Path ordonnancePath) {
+        String fileName = ordonnancePath.getFileName().toString();
+        int extensionIndex = fileName.lastIndexOf('.');
+        String extension = extensionIndex >= 0 ? fileName.substring(extensionIndex).toLowerCase() : ".jpg";
+
+        return "reservation-" + reservationId + "-ordonnance" + extension;
     }
 
     @Override

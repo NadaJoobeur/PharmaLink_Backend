@@ -61,6 +61,7 @@ public class ReservationController {
                         HttpHeaders.CONTENT_DISPOSITION,
                         "inline; filename=\"" + ordonnanceContent.fileName() + "\""
                 )
+                .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate")
                 .header(HttpHeaders.PRAGMA, "no-cache")
                 .body(ordonnanceContent.resource());

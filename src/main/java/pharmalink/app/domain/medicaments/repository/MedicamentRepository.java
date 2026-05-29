@@ -32,8 +32,9 @@ public interface MedicamentRepository extends JpaRepository<Medicament, Long>, J
                     (:uniteDosage is null and m.uniteDosage is null)
                     or lower(coalesce(m.uniteDosage, '')) = lower(coalesce(:uniteDosage, ''))
                   )
+            order by m.id asc
             """)
-    Optional<Medicament> findExistingMedicament(
+    List<Medicament> findExistingMedicaments(
             @Param("nomCommercial") String nomCommercial,
             @Param("dci") String dci,
             @Param("dosage") String dosage,
