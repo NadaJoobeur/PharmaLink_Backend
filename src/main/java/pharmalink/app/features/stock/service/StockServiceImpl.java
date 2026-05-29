@@ -1,6 +1,7 @@
 package pharmalink.app.features.stock.service;
 
 import java.util.List;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,6 +11,7 @@ import pharmalink.app.domain.medicaments.model.FormeMedicament;
 import pharmalink.app.domain.medicaments.model.Medicament;
 import pharmalink.app.domain.medicaments.model.UniteDosageMedicament;
 import pharmalink.app.domain.medicaments.repository.MedicamentRepository;
+import pharmalink.app.domain.notifications.repository.NotificationPharmacieRepository;
 import pharmalink.app.domain.notifications.model.TypeNotificationPharmacie;
 import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
@@ -27,10 +29,16 @@ import pharmalink.app.features.stock.mapper.StockMapper;
 // Implémente les cas d'usage métier de gestion des stocks.
 public class StockServiceImpl implements StockService {
 
+    private static final Set<TypeNotificationPharmacie> STOCK_NOTIFICATION_TYPES = Set.of(
+            TypeNotificationPharmacie.STOCK_FAIBLE,
+            TypeNotificationPharmacie.STOCK_RUPTURE
+    );
+
     private final StockRepository stockRepository;
     private final MedicamentRepository medicamentRepository;
     private final PharmacieRepository pharmacieRepository;
     private final StockMapper stockMapper;
+    private final NotificationPharmacieRepository notificationPharmacieRepository;
     // Service interne qui crée les notifications pharmacie sans contrôleur dédié.
     private final NotificationPharmacieService notificationPharmacieService;
 
@@ -132,8 +140,18 @@ public class StockServiceImpl implements StockService {
     @Override
     // Supprime un stock après vérification de son appartenance à la pharmacie.
     public void supprimerStock(Long pharmacieId, Long stockId) {
-        Stock stock = findStockByIdAndPharmacieId(stockId, pharmacieId);
-        stockRepository.delete(stock);
+        findStockByIdAndPharmacieId(stockId, pharmacieId);
+
+        notificationPharmacieRepository.deleteByPharmacieIdAndReferenceIdAndTypeIn(
+                pharmacieId,
+                stockId,
+                STOCK_NOTIFICATION_TYPES
+        );
+
+        int deletedRows = stockRepository.deleteOwnedStock(stockId, pharmacieId);
+        if (deletedRows == 0) {
+            return;
+        }
     }
 
     // Crée une notification stock plus explicite dès qu'un seuil critique est atteint.
@@ -224,22 +242,27 @@ public class StockServiceImpl implements StockService {
             String laboratoire
     ) {
         String normalizedDosageUnit = UniteDosageMedicament.normalize(dosageUnit);
+        List<Medicament> matchingMedicaments = medicamentRepository.findExistingMedicaments(
+                normalize(nomCommercial),
+                normalize(dci),
+                normalize(dosage),
+                normalizedDosageUnit,
+                forme,
+                normalize(laboratoire)
+        );
 
-        return medicamentRepository.findExistingMedicament(
+        if (!matchingMedicaments.isEmpty()) {
+            return matchingMedicaments.get(0);
+        }
+
+        return createMedicament(
                 normalize(nomCommercial),
                 normalize(dci),
                 normalize(dosage),
                 normalizedDosageUnit,
                 forme,
                 normalize(laboratoire)
-        ).orElseGet(() -> createMedicament(
-                normalize(nomCommercial),
-                normalize(dci),
-                normalize(dosage),
-                normalizedDosageUnit,
-                forme,
-                normalize(laboratoire)
-        ));
+        );
     }
 
     // Crée et persiste une nouvelle référence médicament dans le référentiel.

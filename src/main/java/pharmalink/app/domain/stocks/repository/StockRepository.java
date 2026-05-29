@@ -7,6 +7,7 @@ import java.util.Set;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -92,6 +93,19 @@ public interface StockRepository extends JpaRepository<Stock, Long> {
               and s.pharmacie.id = :pharmacieId
             """)
     Optional<Stock> findByIdAndPharmacieIdWithMedicament(
+            @Param("stockId") Long stockId,
+            @Param("pharmacieId") Long pharmacieId
+    );
+
+    // Deletes one owned stock row directly and returns the number of removed rows.
+    @Modifying
+    @Query("""
+            delete
+            from Stock s
+            where s.id = :stockId
+              and s.pharmacie.id = :pharmacieId
+            """)
+    int deleteOwnedStock(
             @Param("stockId") Long stockId,
             @Param("pharmacieId") Long pharmacieId
     );
