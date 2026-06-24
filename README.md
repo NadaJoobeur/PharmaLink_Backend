@@ -2,7 +2,7 @@
 
 Backend Spring Boot de la plateforme PharmaLink.
 
-PharmaLink aide les patients a rechercher des medicaments, consulter des pharmacies, envoyer des ordonnances, creer des reservations et suivre leurs notifications. Le backend centralise la logique metier, l'authentification, les controles d'acces, la persistence des donnees et l'integration avec le microservice OCR.
+PharmaLink aide les patients à rechercher des medicaments, consulter des pharmacies, envoyer des ordonnances, creer des reservations et suivre leurs notifications. Le backend centralise la logique metier, l'authentification, les controles d'acces, la persistence des donnees et l'integration avec le microservice OCR.
 
 ## Sommaire
 
