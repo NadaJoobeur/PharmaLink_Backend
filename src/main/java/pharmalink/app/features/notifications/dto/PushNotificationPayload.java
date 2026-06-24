@@ -14,5 +14,8 @@ public class PushNotificationPayload {
     private String type;
     private String role;
     private String targetUrl;
+    private Long referenceId;
+    private Long reservationId;
+    private Long approvisionnementId;
     private LocalDateTime createdAt;
 }

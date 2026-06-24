@@ -49,14 +49,14 @@ public class NotificationPatient {
     @Column(name = "reservation_id")
     private Long reservationId;
 
+    @Column(name = "approvisionnement_id")
+    private Long approvisionnementId;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
-// Initializes delivery timestamp before insertion.
     private void prePersist() {
         this.createdAt = LocalDateTime.now();
     }
 }
-
-

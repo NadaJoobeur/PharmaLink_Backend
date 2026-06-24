@@ -2,8 +2,10 @@ package pharmalink.app.security;
 
 import lombok.RequiredArgsConstructor;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -32,6 +34,9 @@ public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
     private final UserDetailsServiceImpl userDetailsService;
+
+    @Value("${app.cors.allowed-origins:http://localhost:4200}")
+    private String allowedOrigins;
 
     @Bean
     // Definit la chaine de filtres et les regles d'acces de l'API.
@@ -68,6 +73,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/medications/**", "/api/reservations/**", "/api/notifications/**")
                     .hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT", "ADMIN")
                 .requestMatchers("/api/reclamations/**").hasAnyRole("PATIENT", "PHARMACIEN", "ASSISTANT")
+                .requestMatchers("/api/approvisionnements/**").hasRole("PATIENT")
 
                 // Tout le reste des endpoints necessite une authentification mais pas de role specifique.
                 .anyRequest().authenticated()
@@ -106,7 +112,12 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
 
-        config.setAllowedOrigins(List.of("http://localhost:4200"));
+        config.setAllowedOrigins(
+                Arrays.stream(allowedOrigins.split(","))
+                        .map(String::trim)
+                        .filter(origin -> !origin.isBlank())
+                        .toList()
+        );
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);

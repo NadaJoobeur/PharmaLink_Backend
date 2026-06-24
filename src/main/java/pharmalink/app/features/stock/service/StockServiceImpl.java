@@ -17,6 +17,7 @@ import pharmalink.app.domain.pharmacies.model.Pharmacie;
 import pharmalink.app.domain.pharmacies.repository.PharmacieRepository;
 import pharmalink.app.domain.stocks.model.Stock;
 import pharmalink.app.domain.stocks.repository.StockRepository;
+import pharmalink.app.features.approvisionnements.service.DemandeApprovisionnementService;
 import pharmalink.app.features.notifications.service.NotificationPharmacieService;
 import pharmalink.app.features.stock.dto.StockCreateRequest;
 import pharmalink.app.features.stock.dto.StockResponse;
@@ -26,7 +27,7 @@ import pharmalink.app.features.stock.mapper.StockMapper;
 @Service
 @RequiredArgsConstructor
 @Transactional
-// Implémente les cas d'usage métier de gestion des stocks.
+// Implements pharmacy stock management use cases.
 public class StockServiceImpl implements StockService {
 
     private static final Set<TypeNotificationPharmacie> STOCK_NOTIFICATION_TYPES = Set.of(
@@ -39,11 +40,10 @@ public class StockServiceImpl implements StockService {
     private final PharmacieRepository pharmacieRepository;
     private final StockMapper stockMapper;
     private final NotificationPharmacieRepository notificationPharmacieRepository;
-    // Service interne qui crée les notifications pharmacie sans contrôleur dédié.
     private final NotificationPharmacieService notificationPharmacieService;
+    private final DemandeApprovisionnementService demandeApprovisionnementService;
 
     @Override
-    // Ajoute un stock après résolution de la pharmacie et du médicament cible.
     public StockResponse ajouterStock(Long pharmacieId, StockCreateRequest request) {
         Pharmacie pharmacie = findPharmacieById(pharmacieId);
         Medicament medicament = findOrCreateMedicament(
@@ -67,16 +67,14 @@ public class StockServiceImpl implements StockService {
         stock.setSeuilAlerte(request.seuilAlerte());
 
         Stock savedStock = stockRepository.save(stock);
-
-        // Notifie si la quantité initiale est déjà en alerte ou en rupture.
         verifierEtNotifierStock(savedStock);
+        synchroniserApprovisionnementsDisponibles(savedStock);
 
         return stockMapper.toResponse(savedStock);
     }
 
     @Override
     @Transactional(readOnly = true)
-    // Retourne la liste des stocks d'une pharmacie avec ou sans filtre de recherche.
     public List<StockResponse> listerStocks(Long pharmacieId, String search) {
         List<Stock> stocks = (search == null || search.isBlank())
                 ? stockRepository.findByPharmacieIdWithMedicament(pharmacieId)
@@ -89,7 +87,6 @@ public class StockServiceImpl implements StockService {
 
     @Override
     @Transactional(readOnly = true)
-    // Retourne uniquement les stocks en alerte d'une pharmacie pour le dashboard.
     public List<StockResponse> listerAlertesStock(Long pharmacieId) {
         return stockRepository.findAlertStocksByPharmacieIdWithMedicament(pharmacieId)
                 .stream()
@@ -99,14 +96,12 @@ public class StockServiceImpl implements StockService {
 
     @Override
     @Transactional(readOnly = true)
-    // Retourne un stock unique après vérification de son appartenance à la pharmacie.
     public StockResponse getStock(Long pharmacieId, Long stockId) {
         Stock stock = findStockByIdAndPharmacieId(stockId, pharmacieId);
         return stockMapper.toResponse(stock);
     }
 
     @Override
-    // Met à jour complètement un stock en le rattachant au bon médicament si besoin.
     public StockResponse modifierStock(Long pharmacieId, Long stockId, StockUpdateRequest request) {
         Stock stock = findStockByIdAndPharmacieId(stockId, pharmacieId);
         Medicament medicament = findOrCreateMedicament(
@@ -130,15 +125,13 @@ public class StockServiceImpl implements StockService {
         stock.setSeuilAlerte(request.seuilAlerte());
 
         Stock updatedStock = stockRepository.save(stock);
-
-        // Notifie si la nouvelle quantité passe en alerte ou en rupture.
         verifierEtNotifierStock(updatedStock);
+        synchroniserApprovisionnementsDisponibles(updatedStock);
 
         return stockMapper.toResponse(updatedStock);
     }
 
     @Override
-    // Supprime un stock après vérification de son appartenance à la pharmacie.
     public void supprimerStock(Long pharmacieId, Long stockId) {
         findStockByIdAndPharmacieId(stockId, pharmacieId);
 
@@ -154,17 +147,16 @@ public class StockServiceImpl implements StockService {
         }
     }
 
-    // Crée une notification stock plus explicite dès qu'un seuil critique est atteint.
     private void verifierEtNotifierStock(Stock stock) {
         int quantite = stock.getQuantite();
         int seuil = stock.getSeuilAlerte();
         Medicament medicament = stock.getMedicament();
         String nom = medicament.getNomCommercial();
-        String dci = medicament.getDci() != null ? medicament.getDci() : "—";
-        String laboratoire = medicament.getLaboratoire() != null ? medicament.getLaboratoire() : "—";
-        String forme = medicament.getForme() != null ? medicament.getForme().name() : "—";
+        String dci = medicament.getDci() != null ? medicament.getDci() : "-";
+        String laboratoire = medicament.getLaboratoire() != null ? medicament.getLaboratoire() : "-";
+        String forme = medicament.getForme() != null ? medicament.getForme().name() : "-";
         String dosage = construireDosage(medicament.getDosage(), medicament.getUniteDosage());
-        String prix = stock.getPrixVente() != null ? stock.getPrixVente().toPlainString() : "—";
+        String prix = stock.getPrixVente() != null ? stock.getPrixVente().toPlainString() : "-";
         Pharmacie pharmacie = stock.getPharmacie();
 
         String details = "Nom:" + nom
@@ -173,7 +165,7 @@ public class StockServiceImpl implements StockService {
                 + "|Forme:" + forme
                 + "|Dosage:" + dosage
                 + "|Prix:" + prix
-                + "|Quantité:" + quantite
+                + "|Quantite:" + quantite
                 + "|Seuil:" + seuil;
 
         if (quantite == 0) {
@@ -181,8 +173,8 @@ public class StockServiceImpl implements StockService {
                     pharmacie,
                     TypeNotificationPharmacie.STOCK_RUPTURE,
                     "Rupture de stock",
-                    "Le médicament " + nom
-                            + " est en rupture de stock. Réapprovisionnez-le pour éviter les demandes non traitées.",
+                    "Le medicament " + nom
+                            + " est en rupture de stock. Reapprovisionnez-le pour eviter les demandes non traitees.",
                     details,
                     stock.getId()
             );
@@ -194,19 +186,29 @@ public class StockServiceImpl implements StockService {
                     pharmacie,
                     TypeNotificationPharmacie.STOCK_FAIBLE,
                     "Stock faible",
-                    "Le stock du médicament " + nom
-                            + " est faible (" + quantite + " unité(s) restantes pour un seuil d'alerte de "
-                            + seuil + "). Pensez à le réapprovisionner.",
+                    "Le stock du medicament " + nom
+                            + " est faible (" + quantite + " unite(s) restantes pour un seuil d'alerte de "
+                            + seuil + "). Pensez a le reapprovisionner.",
                     details,
                     stock.getId()
             );
         }
     }
 
-    // Assemble le dosage et son unité en une chaîne lisible.
+    private void synchroniserApprovisionnementsDisponibles(Stock stock) {
+        if (stock.getQuantite() <= 0 || stock.getPharmacie() == null || stock.getMedicament() == null) {
+            return;
+        }
+
+        demandeApprovisionnementService.synchroniserDemandesDisponiblesDepuisStock(
+                stock.getPharmacie().getId(),
+                stock.getMedicament()
+        );
+    }
+
     private String construireDosage(String dosage, String uniteDosage) {
         if (dosage == null || dosage.isBlank()) {
-            return "—";
+            return "-";
         }
 
         if (uniteDosage == null || uniteDosage.isBlank()) {
@@ -216,7 +218,6 @@ public class StockServiceImpl implements StockService {
         return dosage.trim() + " " + uniteDosage.trim();
     }
 
-    // Charge une pharmacie existante à partir de son identifiant.
     private Pharmacie findPharmacieById(Long pharmacieId) {
         return pharmacieRepository.findById(pharmacieId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -224,7 +225,6 @@ public class StockServiceImpl implements StockService {
                 ));
     }
 
-    // Charge un stock précis avec son médicament en contrôlant la pharmacie propriétaire.
     private Stock findStockByIdAndPharmacieId(Long stockId, Long pharmacieId) {
         return stockRepository.findByIdAndPharmacieIdWithMedicament(stockId, pharmacieId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -232,7 +232,6 @@ public class StockServiceImpl implements StockService {
                 ));
     }
 
-    // Retourne un médicament existant ou crée une nouvelle référence si nécessaire.
     private Medicament findOrCreateMedicament(
             String nomCommercial,
             String dci,
@@ -265,7 +264,6 @@ public class StockServiceImpl implements StockService {
         );
     }
 
-    // Crée et persiste une nouvelle référence médicament dans le référentiel.
     private Medicament createMedicament(
             String nomCommercial,
             String dci,
@@ -284,7 +282,6 @@ public class StockServiceImpl implements StockService {
         return medicamentRepository.save(medicament);
     }
 
-    // Nettoie les valeurs textuelles avant comparaison ou persistance.
     private String normalize(String value) {
         return value == null ? null : value.trim();
     }

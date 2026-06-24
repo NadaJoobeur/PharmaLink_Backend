@@ -1,6 +1,7 @@
 package pharmalink.app.features.ocr.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -60,9 +61,10 @@ public class OcrClientImpl implements OcrClient {
 
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 String responseBody = response.body();
-                String message = responseBody == null || responseBody.isBlank()
+                String downstreamDetail = extractDownstreamDetail(responseBody);
+                String message = downstreamDetail == null || downstreamDetail.isBlank()
                         ? "Le microservice OCR a retourne une erreur HTTP."
-                        : "Le microservice OCR a retourne une erreur HTTP : " + responseBody;
+                        : "Le microservice OCR a retourne une erreur HTTP : " + downstreamDetail;
                 throw new OcrClientException(message);
             }
 
@@ -135,5 +137,26 @@ public class OcrClientImpl implements OcrClient {
         }
 
         return body;
+    }
+
+    private String extractDownstreamDetail(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return null;
+        }
+
+        try {
+            JsonNode root = objectMapper.readTree(responseBody);
+
+            if (root.hasNonNull("detail")) {
+                return root.get("detail").asText();
+            }
+
+            if (root.hasNonNull("message")) {
+                return root.get("message").asText();
+            }
+        } catch (IOException ignored) {
+        }
+
+        return responseBody.trim();
     }
 }

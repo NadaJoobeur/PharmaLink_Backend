@@ -7,11 +7,10 @@ import pharmalink.app.domain.notifications.model.NotificationPharmacie;
 import pharmalink.app.domain.notifications.model.NotificationUtilisateur;
 import pharmalink.app.features.notifications.dto.NotificationResponse;
 
-// Maps notification entities to API response DTOs.
 @Component
+// Maps notification entities to API response DTOs.
 public class NotificationMapper {
 
-    // Converts one patient notification entity to API response shape.
     public NotificationResponse toResponse(NotificationPatient notification) {
         return NotificationResponse.builder()
                 .id(notification.getId())
@@ -23,27 +22,39 @@ public class NotificationMapper {
                 .pushEligible(notification.getType().isPushEligible())
                 .read(notification.getRead())
                 .reservationId(notification.getReservationId())
+                .approvisionnementId(notification.getApprovisionnementId())
                 .createdAt(notification.getCreatedAt())
                 .build();
     }
 
-    // Converts one pharmacy notification entity to API response shape.
     public NotificationResponse toResponseFromPharmacie(NotificationPharmacie notification) {
+        NotificationCategory category = notification.getType() != null
+                ? notification.getType().getCategory()
+                : null;
+
+        Long reservationId = category == NotificationCategory.RESERVATION
+                ? notification.getReferenceId()
+                : null;
+
+        Long approvisionnementId = category == NotificationCategory.APPROVISIONNEMENT
+                ? notification.getReferenceId()
+                : null;
+
         return NotificationResponse.builder()
                 .id(notification.getId())
                 .title(notification.getTitle())
                 .message(notification.getMessage())
                 .details(notification.getDetails())
                 .type(notification.getType().name())
-                .category(toCategoryName(notification.getType().getCategory()))
+                .category(toCategoryName(category))
                 .pushEligible(notification.getType().isPushEligible())
                 .read(notification.getRead())
-                .reservationId(notification.getReferenceId())
+                .reservationId(reservationId)
+                .approvisionnementId(approvisionnementId)
                 .createdAt(notification.getCreatedAt())
                 .build();
     }
 
-    // Converts one account notification entity to API response shape.
     public NotificationResponse toResponse(NotificationUtilisateur notification) {
         return NotificationResponse.builder()
                 .id(notification.getId())
@@ -59,7 +70,6 @@ public class NotificationMapper {
                 .build();
     }
 
-    // Returns the category name or null when no business category exists.
     private String toCategoryName(NotificationCategory category) {
         return category != null ? category.name() : null;
     }

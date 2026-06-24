@@ -156,6 +156,11 @@ public class ReclamationServiceImpl implements ReclamationService {
             throw new BadRequestException("nextStatus must be en_cours or traitee");
         }
 
+        if (reclamation.getStatus() == StatutReclamation.RESOLVED
+                && nextStatus == StatutReclamation.IN_PROGRESS) {
+            throw new BadRequestException("Une reclamation traitee ne peut plus etre remise en cours.");
+        }
+
         reclamation.setResponse(response);
         reclamation.setStatus(nextStatus);
         reclamation.setRespondedAt(LocalDateTime.now());

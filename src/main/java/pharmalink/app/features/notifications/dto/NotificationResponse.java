@@ -4,9 +4,9 @@ import java.time.LocalDateTime;
 import lombok.Builder;
 import lombok.Getter;
 
-// Represents one notification returned by API with push metadata.
 @Getter
 @Builder
+// Represents one notification returned by API with push metadata.
 public class NotificationResponse {
     private Long id;
     private String title;
@@ -17,5 +17,6 @@ public class NotificationResponse {
     private Boolean pushEligible;
     private Boolean read;
     private Long reservationId;
+    private Long approvisionnementId;
     private LocalDateTime createdAt;
 }

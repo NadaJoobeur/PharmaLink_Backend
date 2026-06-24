@@ -8,6 +8,7 @@ public enum TypeNotificationPharmacie {
     RESERVATION_CONFIRMEE(NotificationCategory.RESERVATION, true),
     RESERVATION_EXPIREE(NotificationCategory.RESERVATION, true),
     RESERVATION_ANNULEE(NotificationCategory.RESERVATION, true),
+    APPROVISIONNEMENT_EN_ATTENTE(NotificationCategory.APPROVISIONNEMENT, true),
     RECLAMATION(NotificationCategory.RECLAMATION, true);
 
     private final NotificationCategory category;
@@ -18,12 +19,10 @@ public enum TypeNotificationPharmacie {
         this.pushEligible = pushEligible;
     }
 
-    // Returns the explicit business category.
     public NotificationCategory getCategory() {
         return category;
     }
 
-    // Returns whether this type can be sent as Web Push.
     public boolean isPushEligible() {
         return pushEligible;
     }

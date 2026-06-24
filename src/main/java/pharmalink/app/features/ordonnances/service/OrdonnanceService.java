@@ -20,6 +20,11 @@ public interface OrdonnanceService {
      * Triggers extraction for one ordonnance id of the authenticated patient.
      */
     OrdonnanceResponse extract(String ordonnanceId);
+
+    /**
+     * Returns the ordonnance image for one ordonnance owned by the authenticated patient.
+     */
+    OrdonnanceImageContent getImage(String ordonnanceId);
 }
 
 

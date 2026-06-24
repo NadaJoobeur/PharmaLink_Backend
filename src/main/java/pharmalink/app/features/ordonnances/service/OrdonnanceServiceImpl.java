@@ -11,6 +11,7 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,7 +131,7 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
             markAsError(ordonnance);
 
             throw new OcrClientException(
-                    "Impossible d'analyser l'ordonnance pour le moment. Verifiez la lisibilite de l'image puis reessayez.",
+                    resolveOcrFailureMessage(exception),
                     exception
             );
         } catch (RuntimeException exception) {
@@ -143,6 +144,29 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
             markAsError(ordonnance);
             throw exception;
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrdonnanceImageContent getImage(String ordonnanceId) {
+        var patient = currentUserService.getAuthenticatedPatient();
+        Long parsedOrdonnanceId = parseIdentifier(ordonnanceId, "id");
+
+        Ordonnance ordonnance = ordonnanceRepository
+                .findByIdAndPatientIdWithDetails(parsedOrdonnanceId, patient.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Ordonnance not found with id: " + ordonnanceId));
+
+        if (ordonnance.getImageUrl() == null || ordonnance.getImageUrl().isBlank()) {
+            throw new ResourceNotFoundException("Aucune image d'ordonnance n'est disponible.");
+        }
+
+        Path imagePath = resolveStoredOrdonnancePath(ordonnance.getImageUrl());
+
+        return new OrdonnanceImageContent(
+                new FileSystemResource(imagePath),
+                MediaType.parseMediaType(detectOrdonnanceContentType(imagePath)),
+                buildOrdonnanceFileName(ordonnance.getId(), imagePath)
+        );
     }
 
     // Cette methode resout l'image d'entree a persister.
@@ -276,6 +300,13 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         return MediaType.IMAGE_JPEG_VALUE;
     }
 
+    private String buildOrdonnanceFileName(Long ordonnanceId, Path imagePath) {
+        String fileName = imagePath.getFileName().toString();
+        int extensionIndex = fileName.lastIndexOf('.');
+        String extension = extensionIndex >= 0 ? fileName.substring(extensionIndex).toLowerCase(Locale.ROOT) : ".jpg";
+        return "ordonnance-" + ordonnanceId + extension;
+    }
+
     // Cette methode reconstruit un texte simple a partir des lignes OCR.
     private String buildExtractedText(List<MedicamentExtrait> extractedMedications) {
         return extractedMedications.stream()
@@ -351,5 +382,27 @@ public class OrdonnanceServiceImpl implements OrdonnanceService {
         ordonnance.setExtractedText(null);
         ordonnance.getMedicamentExtraits().clear();
         ordonnanceRepository.save(ordonnance);
+    }
+
+    private String resolveOcrFailureMessage(OcrClientException exception) {
+        String message = exception.getMessage();
+
+        if (message == null || message.isBlank()) {
+            return "Impossible d'analyser l'ordonnance pour le moment.";
+        }
+
+        String normalized = message.toLowerCase(Locale.ROOT);
+
+        if (normalized.contains("bad credentials") || normalized.contains("unauthorized")) {
+            return "Le service OCR est indisponible a cause d'un probleme d'authentification du provider.";
+        }
+
+        if (normalized.contains("connection refused")
+                || normalized.contains("failed to connect")
+                || normalized.contains("impossible d'executer l'appel ocr")) {
+            return "Le service OCR est indisponible ou inaccessible pour le moment.";
+        }
+
+        return "Impossible d'analyser l'ordonnance pour le moment. Verifiez la lisibilite de l'image puis reessayez.";
     }
 }

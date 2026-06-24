@@ -23,6 +23,12 @@ public class AuthProperties {
     private String frontendResetPasswordUrl = "http://localhost:4200/auth/reset-password";
 
     @NotBlank
+    private String frontendVerifySuccessUrl = "http://localhost:4200/auth/verify-success";
+
+    @NotBlank
+    private String frontendVerifyErrorUrl = "http://localhost:4200/auth/verify-error";
+
+    @NotBlank
     private String mailFrom = "no-reply@pharmalink.local";
 
     @Min(1)

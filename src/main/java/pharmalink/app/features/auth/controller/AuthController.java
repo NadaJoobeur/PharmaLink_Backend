@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import pharmalink.app.features.auth.config.AuthProperties;
 import pharmalink.app.features.auth.dto.AuthResponse;
 import pharmalink.app.features.auth.dto.CurrentUserResponse;
 import pharmalink.app.features.auth.dto.ForgotPasswordRequest;
@@ -29,6 +30,7 @@ public class AuthController {
 
     private final AuthService authService;
     private final PharmacienActivationService activationService;
+    private final AuthProperties authProperties;
 
     @PostMapping("/login")
     // Authentifie un utilisateur standard et retourne la reponse adaptee.
@@ -81,14 +83,14 @@ public class AuthController {
             @RequestParam("token") String token) {
         try {
             authService.verifyEmail(token);
-            return new RedirectView("http://localhost:4200/auth/verify-success");
+            return new RedirectView(authProperties.getFrontendVerifySuccessUrl());
         } catch (Exception ex) {
             String errorMsg = ex.getMessage() != null ? ex.getMessage() : "Invalid verification token";
             try {
                 String encodedError = java.net.URLEncoder.encode(errorMsg, "UTF-8");
-                return new RedirectView("http://localhost:4200/auth/verify-error?error=" + encodedError);
+                return new RedirectView(authProperties.getFrontendVerifyErrorUrl() + "?error=" + encodedError);
             } catch (java.io.UnsupportedEncodingException e) {
-                return new RedirectView("http://localhost:4200/auth/verify-error?error=Verification failed");
+                return new RedirectView(authProperties.getFrontendVerifyErrorUrl() + "?error=Verification failed");
             }
         }
     }

@@ -32,7 +32,26 @@ build/
 ### VS Code ###
 .vscode/
 .env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+!.env.example
 API_HANDOFF.md
 
 # Ignore les fichiers uploades localement par l application.
 storage/
+
+# Artefacts locaux de deploiement / conteneurisation
+Dockerfile
+docker-compose.yml
+docker-compose.yaml
+compose.yml
+compose.yaml
+
+# Artefacts locaux d'outils IA
+.aider*
+.cursor/
+.cursorignore
+.roo/
+.windsurf/

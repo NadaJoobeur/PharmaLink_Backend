@@ -13,6 +13,7 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
     private static final String PATIENT_NOTIFICATIONS_URL = "/patient/notifications";
     private static final String PHARMACY_NOTIFICATIONS_URL = "/pharmacy/notifications";
     private static final String PHARMACY_STOCK_URL = "/pharmacy/stock";
+    private static final String PHARMACY_APPROVISIONNEMENTS_URL = "/pharmacy/approvisionnements";
 
     private static final Set<String> PHARMACY_RESERVATION_TYPES = Set.of(
             "RESERVATION_EN_ATTENTE",
@@ -31,7 +32,6 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
     );
 
     @Override
-    // Builds the patient push payload with the current patient routes.
     public PushNotificationPayload buildForPatient(NotificationResponse notification) {
         requireNotification(notification);
 
@@ -42,12 +42,14 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
                 .type(notification.getType())
                 .role(Role.PATIENT.name())
                 .targetUrl(resolvePatientTargetUrl(notification))
+                .referenceId(resolveReferenceId(notification))
+                .reservationId(notification.getReservationId())
+                .approvisionnementId(notification.getApprovisionnementId())
                 .createdAt(notification.getCreatedAt())
                 .build();
     }
 
     @Override
-    // Builds the pharmacy staff push payload with the current pharmacy routes.
     public PushNotificationPayload buildForPharmacyStaff(NotificationResponse notification, Role role) {
         requireNotification(notification);
         requireSupportedPharmacyRole(role);
@@ -59,31 +61,34 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
                 .type(notification.getType())
                 .role(role.name())
                 .targetUrl(resolvePharmacyTargetUrl(notification))
+                .referenceId(resolveReferenceId(notification))
+                .reservationId(notification.getReservationId())
+                .approvisionnementId(notification.getApprovisionnementId())
                 .createdAt(notification.getCreatedAt())
                 .build();
     }
 
-    // Validates the notification input before payload generation.
     private void requireNotification(NotificationResponse notification) {
         if (notification == null) {
             throw new IllegalArgumentException("notification is required");
         }
     }
 
-    // Restricts the pharmacy payload to staff roles already used in the app.
     private void requireSupportedPharmacyRole(Role role) {
         if (role != Role.PHARMACIEN && role != Role.ASSISTANT) {
             throw new IllegalArgumentException("role must be PHARMACIEN or ASSISTANT");
         }
     }
 
-    // Resolves the patient click target to the exact notification detail when possible.
     private String resolvePatientTargetUrl(NotificationResponse notification) {
         if ("RESERVATION".equals(notification.getType()) && notification.getReservationId() != null) {
             return "/patient/reservation/" + notification.getReservationId();
         }
 
-        // ALERT (reclamation status update) — open the highlighted claim when possible.
+        if ("APPROVISIONNEMENT".equals(notification.getType()) && notification.getId() != null) {
+            return PATIENT_NOTIFICATIONS_URL + "?notificationId=" + notification.getId();
+        }
+
         if ("ALERT".equals(notification.getType()) && notification.getReservationId() != null) {
             return "/patient/submit-claim?history=open&highlight=" + notification.getReservationId();
         }
@@ -95,7 +100,6 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
         return PATIENT_NOTIFICATIONS_URL;
     }
 
-    // Resolves the pharmacy click target to the exact notification detail when possible.
     private String resolvePharmacyTargetUrl(NotificationResponse notification) {
         String type = notification.getType();
 
@@ -103,11 +107,14 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
             return "/pharmacy/reservations/" + notification.getReservationId();
         }
 
+        if ("APPROVISIONNEMENT_EN_ATTENTE".equals(type) && notification.getApprovisionnementId() != null) {
+            return PHARMACY_APPROVISIONNEMENTS_URL + "?approvisionnementId=" + notification.getApprovisionnementId();
+        }
+
         if (type != null && PHARMACY_STOCK_TYPES.contains(type)) {
             return PHARMACY_STOCK_URL;
         }
 
-        // RECLAMATION — open the highlighted claim when possible.
         if (type != null && PHARMACY_RECLAMATION_TYPES.contains(type) && notification.getReservationId() != null) {
             return "/pharmacy/reclamations?history=open&highlight=" + notification.getReservationId();
         }
@@ -117,5 +124,13 @@ public class PushNotificationPayloadFactoryImpl implements PushNotificationPaylo
         }
 
         return PHARMACY_NOTIFICATIONS_URL;
+    }
+
+    private Long resolveReferenceId(NotificationResponse notification) {
+        if (notification.getApprovisionnementId() != null) {
+            return notification.getApprovisionnementId();
+        }
+
+        return notification.getReservationId();
     }
 }

@@ -1,8 +1,9 @@
 package pharmalink.app.domain.notifications.model;
 
-// Definit les categories metier réelles des notifications.
+// Enumerates the business categories carried by notifications.
 public enum NotificationCategory {
     RESERVATION,
     STOCK,
-    RECLAMATION
+    RECLAMATION,
+    APPROVISIONNEMENT
 }

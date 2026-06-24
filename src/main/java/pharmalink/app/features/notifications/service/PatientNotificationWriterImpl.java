@@ -18,32 +18,53 @@ import pharmalink.app.features.notifications.mapper.NotificationMapper;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-// Crée, persiste et diffuse les notifications patient.
+// Creates, persists and publishes patient notifications.
 public class PatientNotificationWriterImpl implements PatientNotificationWriter {
 
     private final NotificationPatientRepository repository;
     private final NotificationMapper notificationMapper;
     private final NotificationStreamBroker notificationStreamBroker;
     private final NotificationStreamAudienceResolver audienceResolver;
-    // Bean dédié à l'envoi async — @Async ne fonctionne que via un bean externe.
     private final AsyncPushSender asyncPushSender;
 
     @Override
     @Transactional
-    // Crée une notification patient de réservation et la pousse en SSE.
     public NotificationResponse createReservationNotification(
             Patient patient,
             Long reservationId,
             String title,
             String message
     ) {
+        return createNotification(patient, TypeNotification.RESERVATION, reservationId, null, title, message);
+    }
+
+    @Override
+    @Transactional
+    public NotificationResponse createApprovisionnementNotification(
+            Patient patient,
+            Long approvisionnementId,
+            String title,
+            String message
+    ) {
+        return createNotification(patient, TypeNotification.APPROVISIONNEMENT, null, approvisionnementId, title, message);
+    }
+
+    private NotificationResponse createNotification(
+            Patient patient,
+            TypeNotification type,
+            Long reservationId,
+            Long approvisionnementId,
+            String title,
+            String message
+    ) {
         NotificationPatient notification = new NotificationPatient();
         notification.setPatient(patient);
-        notification.setType(TypeNotification.RESERVATION);
+        notification.setType(type);
         notification.setTitle(title);
         notification.setMessage(message);
         notification.setRead(false);
         notification.setReservationId(reservationId);
+        notification.setApprovisionnementId(approvisionnementId);
 
         NotificationPatient savedNotification = repository.save(notification);
         NotificationResponse response = notificationMapper.toResponse(savedNotification);
@@ -62,18 +83,15 @@ public class PatientNotificationWriterImpl implements PatientNotificationWriter 
             );
         } catch (Exception sseException) {
             log.warn(
-                    "SSE publish failed for patientId={} notificationId={} — skipped.",
+                    "SSE publish failed for patientId={} notificationId={} - skipped.",
                     patient.getId(), savedNotification.getId(), sseException
             );
         }
 
         schedulePushAfterCommit(patient, response);
-
         return response;
     }
 
-    // Enregistre un hook afterCommit qui délègue l'envoi push à un thread async.
-    // afterCommit s'exécute sur le thread HTTP — on sort immédiatement grâce à @Async.
     private void schedulePushAfterCommit(Patient patient, NotificationResponse notification) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

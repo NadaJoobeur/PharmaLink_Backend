@@ -3,13 +3,19 @@ package pharmalink.app.features.notifications.service;
 import pharmalink.app.domain.comptes.model.Patient;
 import pharmalink.app.features.notifications.dto.NotificationResponse;
 
-// Centralise la creation et la diffusion des notifications patient.
+// Centralises patient-notification creation and delivery.
 public interface PatientNotificationWriter {
 
-    // Cree une notification patient liee a une réservation.
     NotificationResponse createReservationNotification(
             Patient patient,
             Long reservationId,
+            String title,
+            String message
+    );
+
+    NotificationResponse createApprovisionnementNotification(
+            Patient patient,
+            Long approvisionnementId,
             String title,
             String message
     );
